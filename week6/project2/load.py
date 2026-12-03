@@ -189,6 +189,8 @@ def load_csv_in_chunks(
     total_rows_processed = 0
     skipped_count = 0
     missing_cost_count = 0
+    epd_rows = 0
+    epd_missing_cost = 0
     chunk_num = 0
 
     for chunk in pd.read_csv(csv_path, chunksize=chunksize, dtype=str, keep_default_na=False):
@@ -221,6 +223,10 @@ def load_csv_in_chunks(
                 continue
 
             cost = clean_num(r.get("actual_cost"))
+            if src == "epd":
+                epd_rows += 1
+                if cost is None:
+                    epd_missing_cost += 1            
             if cost is None:
                 missing_cost_count += 1
 
@@ -253,14 +259,14 @@ def load_csv_in_chunks(
             f"skipped {len(rows_to_reject)} rows (running upserted: {total_rows_processed}, skipped: {skipped_count})"
         )
 
-    status = "PASS" if missing_cost_count == 0 else "WARN"
+    status = "PASS" if epd_missing_cost == 0 else "WARN"
     with engine.begin() as conn:
         conn.execute(quality_sql, {
             "run_id": run_id,
-            "rule_id": "RULE_NON_NULL_ACTUAL_COST",
+            "rule_id": "RULE_EPD_NON_NULL_ACTUAL_COST",
             "status": status,
-            "failed_count": missing_cost_count,
-            "total_count": total_rows_processed,
+            "failed_count": epd_missing_cost,
+            "total_count": epd_rows,
         })
         db_count = conn.execute(text("SELECT count(*) FROM records")).scalar_one()
         rej_count = conn.execute(text("SELECT count(*) FROM rejected_records")).scalar_one()
@@ -290,4 +296,3 @@ def parse_args():
 if __name__ == "__main__":
     args = parse_args()
     load_csv_in_chunks(args.csv_path, chunksize=args.chunksize, run_id=args.run_id, db_name=args.db_name)
-    
