@@ -25,8 +25,15 @@ REQUIRED_COLUMNS = {
     "snomed_code",
 }
 
+
 def validate_csv_columns(csv_path: Path) -> None:
-    header_df = pd.read_csv(csv_path, nrows=0, dtype=str, keep_default_na=False)
+    header_df = pd.read_csv(
+        csv_path,
+        nrows=0,
+        dtype=str,
+        keep_default_na=False,
+        encoding="utf-8-sig",
+    )
     present = set(header_df.columns)
     missing = sorted(REQUIRED_COLUMNS - present)
     if missing:
