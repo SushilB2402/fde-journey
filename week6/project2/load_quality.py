@@ -13,10 +13,11 @@ RULE_ROW = re.compile(
 RUN_TIME = re.compile(r"Run time \(UTC\):\*\*\s*`(\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 
 QUALITY_SQL = text("""
-    INSERT INTO quality_results (run_id, rule_id, status, failed_count, total_count, checked_at)
-    VALUES (:run_id, :rule_id, :status, :failed_count, :total_count, now())
+    INSERT INTO quality_results (run_id, rule_id, severity, status, failed_count, total_count, checked_at)
+    VALUES (:run_id, :rule_id, :severity, :status, :failed_count, :total_count, now())
     ON CONFLICT (run_id, rule_id) DO UPDATE
-    SET status = EXCLUDED.status,
+    SET severity = EXCLUDED.severity,
+        status = EXCLUDED.status,
         failed_count = EXCLUDED.failed_count,
         total_count = EXCLUDED.total_count,
         checked_at = now()
@@ -35,6 +36,7 @@ def parse_report(path: Path, run_id: str | None):
         if m:
             rules.append({
                 "rule_id": m.group(1),
+                "severity": m.group(2).upper(),
                 "status": m.group(3),
                 "failed_count": int(m.group(4).replace(",", "")),
                 "total_count": int(m.group(5).replace(",", "")),
@@ -44,7 +46,6 @@ def parse_report(path: Path, run_id: str | None):
     if len(rules) != 10:
         raise ValueError(f"Expected 10 rule rows, found {len(rules)}.")
     return run_id, rules
-
 
 def main():
     parser = argparse.ArgumentParser(description="Load Week 5 quality rule results into quality_results.")

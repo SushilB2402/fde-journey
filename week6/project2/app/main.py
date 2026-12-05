@@ -1,8 +1,9 @@
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response, Security, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.auth import api_key_header, require_api_key
 from app.db import get_db
 from app.schemas import (
     HealthOut,
@@ -13,14 +14,34 @@ from app.schemas import (
     SourceQualityItem,
 )
 
-app = FastAPI(title="Week 6 Project 2 API", version="0.2.0")
+API_DESCRIPTION = """
+Read and quality-reporting API for the Week 6 healthcare prescribing and reference dataset.
 
-# Rule IDs that represent non-blocking warning/check rows in the Week 5 run where
-# the gate passed despite non-zero counts or FAIL labels in quality_results.
-NON_BLOCKING_WARNING_RULES = {"QR-05", "QR-06", "QR-08"}
+### Authentication
+* **`/health`** is public so container and monitoring health checks can probe database reachability without credentials.
+* **`/records`**, **`/records/{record_id}`**, and **`/quality-report`** require a valid **`X-API-Key`** header.
+  Click **Authorize** above and enter your API key before running protected endpoints in `/docs`.
+"""
+
+app = FastAPI(
+    title="NHS Prescribing & Reference Data API",
+    description=API_DESCRIPTION,
+    version="0.3.0",
+)
+
+data_router = APIRouter(
+    dependencies=[
+        Security(api_key_header),
+        Depends(require_api_key),
+    ]
+)
 
 
-@app.get("/health", response_model=HealthOut)
+@app.get(
+    "/health",
+    response_model=HealthOut,
+    summary="Check API and database health (public)",
+)
 def health(response: Response, db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1")).scalar_one()
@@ -30,7 +51,11 @@ def health(response: Response, db: Session = Depends(get_db)):
         return HealthOut(status="degraded", database="down")
 
 
-@app.get("/records", response_model=RecordListOut)
+@data_router.get(
+    "/records",
+    response_model=RecordListOut,
+    summary="List paginated and filtered records",
+)
 def list_records(
     limit: int = Query(default=50, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
@@ -86,7 +111,11 @@ def list_records(
     )
 
 
-@app.get("/records/{record_id}", response_model=RecordOut)
+@data_router.get(
+    "/records/{record_id}",
+    response_model=RecordOut,
+    summary="Fetch a single record by ID",
+)
 def get_record(record_id: int, db: Session = Depends(get_db)):
     row = db.execute(
         text(
@@ -107,26 +136,28 @@ def get_record(record_id: int, db: Session = Depends(get_db)):
     return RecordOut.model_validate(dict(row))
 
 
-@app.get(
+@data_router.get(
     "/quality-report",
     response_model=QualityReportOut,
-    summary="Quality report across latest rule checks",
+    summary="Get data quality rules and source summary",
     description=(
-        "Returns the latest row per rule_id using DISTINCT ON (rule_id) so rules from "
-        "earlier/separate runs (such as RULE_EPD_NON_NULL_ACTUAL_COST) remain visible, "
-        "alongside per-source metrics from v_quality_by_source. Decimal fields (such as "
-        "rejection_rate_pct) are serialized as JSON strings by Pydantic v2."
+        "Returns the latest row per rule_id via DISTINCT ON (rule_id) so rules from "
+        "earlier or separate runs (such as RULE_EPD_NON_NULL_ACTUAL_COST) remain visible. "
+        "overall_status is FAIL only when an ERROR-severity rule has status FAIL; "
+        "WARNING-severity rules are counted in warning_count without failing the gate. "
+        "Decimal fields (such as rejection_rate_pct) are serialized as JSON strings by Pydantic v2."
     ),
 )
 def quality_report(db: Session = Depends(get_db)):
     rule_rows = db.execute(
         text(
             """
-            SELECT run_id, rule_id, status, failed_count, total_count, checked_at
+            SELECT run_id, rule_id, severity, status, failed_count, total_count, checked_at
             FROM (
                 SELECT DISTINCT ON (rule_id)
                     run_id,
                     rule_id,
+                    severity,
                     status,
                     failed_count,
                     total_count,
@@ -155,22 +186,17 @@ def quality_report(db: Session = Depends(get_db)):
         latest_run_id = latest_rule.run_id
         latest_checked_at = latest_rule.checked_at
 
-    blocking_fail = any(
-        (r.status or "").upper() == "FAIL" and r.rule_id not in NON_BLOCKING_WARNING_RULES
+    has_error_fail = any(
+        (r.severity or "").upper() == "ERROR" and (r.status or "").upper() == "FAIL"
         for r in rules
     )
-    has_warn = any(
-        (r.status or "").upper() == "WARN"
-        or ((r.status or "").upper() == "FAIL" and r.rule_id in NON_BLOCKING_WARNING_RULES)
-        for r in rules
-    )
+    overall_status = "FAIL" if has_error_fail else "PASS"
 
-    if blocking_fail:
-        overall_status = "FAIL"
-    elif has_warn:
-        overall_status = "PASS"
-    else:
-        overall_status = "PASS"
+    warning_count = sum(
+        1
+        for r in rules
+        if (r.severity or "").upper() in {"WARNING", "WARN"} or (r.status or "").upper() == "WARN"
+    )
 
     source_rows = db.execute(
         text(
@@ -187,6 +213,10 @@ def quality_report(db: Session = Depends(get_db)):
         run_id=latest_run_id,
         checked_at=latest_checked_at,
         overall_status=overall_status,
+        warning_count=warning_count,
         rules=rules,
         by_source=[SourceQualityItem.model_validate(dict(s)) for s in source_rows],
     )
+
+
+app.include_router(data_router)

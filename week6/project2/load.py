@@ -12,6 +12,29 @@ from sqlalchemy import create_engine, text
 from dotenv import load_dotenv
 load_dotenv()
 
+REQUIRED_COLUMNS = {
+    "source",
+    "source_row",
+    "practice_code",
+    "practice_name",
+    "postcode",
+    "status",
+    "patient_count",
+    "quantity",
+    "actual_cost",
+    "snomed_code",
+}
+
+def validate_csv_columns(csv_path: Path) -> None:
+    header_df = pd.read_csv(csv_path, nrows=0, dtype=str, keep_default_na=False)
+    present = set(header_df.columns)
+    missing = sorted(REQUIRED_COLUMNS - present)
+    if missing:
+        raise ValueError(
+            f"CSV '{csv_path}' is missing required columns: {', '.join(missing)}. "
+            "Check that you passed the cleaned Week 5 loaded CSV rather than a raw source file."
+        )
+    
 def clean_str(val):
     if val is None or pd.isna(val):
         return None
@@ -56,7 +79,9 @@ def get_db_url(db_name: str | None = None) -> str:
     target_db = db_name or env_db
 
     user = os.getenv("POSTGRES_USER", "app_user")
-    password = os.getenv("POSTGRES_PASSWORD", "change_me")
+    password = os.getenv("POSTGRES_PASSWORD")
+    if not password:
+        raise SystemExit("POSTGRES_PASSWORD is not set; put it in .env")
     host = os.getenv("POSTGRES_HOST", "localhost")
     port = os.getenv("POSTGRES_PORT", "5432")
 
@@ -167,6 +192,7 @@ def load_csv_in_chunks(
         INSERT INTO quality_results (
             run_id,
             rule_id,
+            severity,
             status,
             failed_count,
             total_count,
@@ -175,13 +201,14 @@ def load_csv_in_chunks(
         VALUES (
             :run_id,
             :rule_id,
+            :severity,
             :status,
             :failed_count,
             :total_count,
             now()
         )
         ON CONFLICT (run_id, rule_id) DO UPDATE
-        SET
+        SET severity = EXCLUDED.severity,
             status = EXCLUDED.status,
             failed_count = EXCLUDED.failed_count,
             total_count = EXCLUDED.total_count,
@@ -266,10 +293,12 @@ def load_csv_in_chunks(
         conn.execute(quality_sql, {
             "run_id": run_id,
             "rule_id": "RULE_EPD_NON_NULL_ACTUAL_COST",
+            "severity": "ERROR",
             "status": status,
             "failed_count": epd_missing_cost,
             "total_count": epd_rows,
         })
+        
         db_count = conn.execute(text("SELECT count(*) FROM records")).scalar_one()
         rej_count = conn.execute(text("SELECT count(*) FROM rejected_records")).scalar_one()
 

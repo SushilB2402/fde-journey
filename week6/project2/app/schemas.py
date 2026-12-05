@@ -46,6 +46,10 @@ class RecordListOut(BaseModel):
 class QualityRuleItem(BaseModel):
     run_id: str
     rule_id: str
+    severity: str = Field(
+        default="ERROR",
+        description="ERROR rules can fail the gate; WARNING rules are reported but do not.",
+    )
     status: str = Field(
         description="Stored rule status in quality_results (e.g., PASS, WARN, FAIL)."
     )
@@ -78,13 +82,16 @@ class QualityReportOut(BaseModel):
     )
     overall_status: Literal["PASS", "WARN", "FAIL"] = Field(
         description=(
-            "Gate status aligned with the Week 5 gate: returns PASS when no blocking failure "
-            "is present (warning/check rows such as QR-05, QR-06, and QR-08 do not fail the gate "
-            "because quality_results stores no separate severity column)."
+            "FAIL when any ERROR-severity rule has status FAIL or WARN, otherwise PASS. "
+            "WARNING-severity rules never fail the gate (as in the Week 5 gate); "
+            "see warning_count and each rule's severity and status."
         )
+    )
+    warning_count: int = Field(
+        default=0,
+        description="Number of WARNING-severity rules whose latest status is FAIL or WARN.",
     )
     rules: list[QualityRuleItem] = Field(
         description="Latest row per rule_id via DISTINCT ON (rule_id), ordered by rule_id."
     )
     by_source: list[SourceQualityItem]
-    

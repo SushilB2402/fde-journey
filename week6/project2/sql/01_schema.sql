@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS quality_results (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     run_id text NOT NULL,
     rule_id text NOT NULL,
+    severity text NOT NULL DEFAULT 'ERROR',
     status text NOT NULL,
     failed_count integer NOT NULL DEFAULT 0,
     total_count integer NOT NULL DEFAULT 0,
@@ -51,5 +52,10 @@ CREATE TABLE IF NOT EXISTS quality_results (
     CONSTRAINT uq_quality_results_run_rule UNIQUE (run_id, rule_id)
 );
 
+-- Ensure severity exists even when re-running against an existing quality_results table
+ALTER TABLE quality_results
+    ADD COLUMN IF NOT EXISTS severity text NOT NULL DEFAULT 'ERROR';
+
 -- Speeds up filtering audit results by validation rule
 CREATE INDEX IF NOT EXISTS idx_quality_results_rule_id ON quality_results USING btree (rule_id);
+
