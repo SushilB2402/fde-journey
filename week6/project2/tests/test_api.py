@@ -1,5 +1,5 @@
-import os
 from decimal import Decimal
+import os
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -38,7 +38,9 @@ def test_db_engine():
 
 @pytest.fixture()
 def client(test_db_engine):
-    TestingSessionLocal = sessionmaker(bind=test_db_engine, autoflush=False, autocommit=False, future=True)
+    TestingSessionLocal = sessionmaker(
+        bind=test_db_engine, autoflush=False, autocommit=False, future=True
+    )
 
     def _override_get_db():
         db = TestingSessionLocal()
@@ -83,7 +85,10 @@ def test_protected_routes_reject_wrong_key_with_401(client: TestClient, path: st
 
 @pytest.mark.parametrize("path", PROTECTED_ENDPOINTS)
 def test_protected_routes_reject_non_ascii_key_with_401(client: TestClient, path: str):
-    resp = client.get(path, headers={"X-API-Key": "bad-key-\u2603-\u00e9"})
+    req = client.build_request(
+        "GET", path, headers={"X-API-Key": b"bad-key-\xe2\x98\x83-\xc3\xa9"}
+    )
+    resp = client.send(req)
     assert resp.status_code == 401
 
 
@@ -95,7 +100,9 @@ def test_health_is_public_without_key(client: TestClient):
     assert body["database"] == "up"
 
 
-def test_records_paging_and_validation(client: TestClient, test_db_engine, valid_api_key: str):
+def test_records_paging_and_validation(
+    client: TestClient, test_db_engine, valid_api_key: str
+):
     headers = {"X-API-Key": valid_api_key}
 
     with test_db_engine.connect() as conn:
@@ -117,17 +124,21 @@ def test_get_two_records_match_sql_and_missing_returns_404(
     headers = {"X-API-Key": valid_api_key}
 
     with test_db_engine.connect() as conn:
-        sample_rows = conn.execute(
-            text(
-                """
-                SELECT id, source, source_row, practice_code, practice_name, postcode,
-                       status, patient_count, quantity, actual_cost, snomed_code
-                FROM records
-                ORDER BY id ASC
-                LIMIT 2
-                """
+        sample_rows = (
+            conn.execute(
+                text(
+                    """
+                    SELECT id, source, source_row, practice_code, practice_name, postcode,
+                           status, patient_count, quantity, actual_cost, snomed_code
+                    FROM records
+                    ORDER BY id ASC
+                    LIMIT 2
+                    """
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
 
     assert len(sample_rows) >= 2, "Test DB must have at least 2 records"
 
@@ -145,7 +156,9 @@ def test_get_two_records_match_sql_and_missing_returns_404(
         assert api_row["status"] == sql_row["status"]
         assert api_row["snomed_code"] == sql_row["snomed_code"]
         for num_col in ("patient_count", "quantity", "actual_cost"):
-            expected_val = None if sql_row[num_col] is None else str(Decimal(str(sql_row[num_col])))
+            expected_val = (
+                None if sql_row[num_col] is None else str(Decimal(str(sql_row[num_col])))
+            )
             assert api_row[num_col] == expected_val
 
     missing = client.get("/records/999999999", headers=headers)
@@ -158,21 +171,38 @@ def test_quality_report_matches_sql_and_gate_semantics(
     headers = {"X-API-Key": valid_api_key}
 
     with test_db_engine.connect() as conn:
-        db_sources = conn.execute(
-            text(
-                """
-                SELECT source, rows_loaded, rows_rejected, rejection_rate_pct,
-                       missing_cost_rows, most_common_rejection_reason
-                FROM v_quality_by_source
-                ORDER BY source ASC
-                """
+        db_sources = (
+            conn.execute(
+                text(
+                    """
+                    SELECT source, rows_loaded, rows_rejected, rejection_rate_pct,
+                           missing_cost_rows, most_common_rejection_reason
+                    FROM v_quality_by_source
+                    ORDER BY source ASC
+                    """ 
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
 
     resp = client.get("/quality-report", headers=headers)
     assert resp.status_code == 200
     report = resp.json()
 
+    expected_warnings = sum(
+        1
+        for r in report["rules"]
+        if (r.get("severity") or "").upper() in {"WARNING", "WARN"}
+    )
+    failed_warnings = sum(
+        1
+        for r in report["rules"]
+        if (r.get("severity") or "").upper() in {"WARNING", "WARN"}
+        and (r.get("status") or "").upper() == "FAIL"
+    )
+
+    assert report["overall_status"] == "PASS"
     assert report["overall_status"] == "PASS"
     assert report["warning_count"] == 3
     assert len(report["rules"]) == 11
@@ -183,6 +213,11 @@ def test_quality_report_matches_sql_and_gate_semantics(
         assert api_src["rows_loaded"] == db_src["rows_loaded"]
         assert api_src["rows_rejected"] == db_src["rows_rejected"]
         assert api_src["missing_cost_rows"] == db_src["missing_cost_rows"]
-        assert api_src["most_common_rejection_reason"] == db_src["most_common_rejection_reason"]
-        assert api_src["rejection_rate_pct"] == str(Decimal(str(db_src["rejection_rate_pct"])))
+        assert (
+            api_src["most_common_rejection_reason"]
+            == db_src["most_common_rejection_reason"]
+        )
+        assert api_src["rejection_rate_pct"] == str(
+            Decimal(str(db_src["rejection_rate_pct"]))
+        )
         

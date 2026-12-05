@@ -143,8 +143,8 @@ def get_record(record_id: int, db: Session = Depends(get_db)):
     description=(
         "Returns the latest row per rule_id via DISTINCT ON (rule_id) so rules from "
         "earlier or separate runs (such as RULE_EPD_NON_NULL_ACTUAL_COST) remain visible. "
-        "overall_status is FAIL only when an ERROR-severity rule has status FAIL; "
-        "WARNING-severity rules are counted in warning_count without failing the gate. "
+        "overall_status is FAIL when any ERROR-severity rule has status FAIL or WARN; "
+        "warning_count counts WARNING-severity rules with status FAIL. "
         "Decimal fields (such as rejection_rate_pct) are serialized as JSON strings by Pydantic v2."
     ),
 )
@@ -186,16 +186,18 @@ def quality_report(db: Session = Depends(get_db)):
         latest_run_id = latest_rule.run_id
         latest_checked_at = latest_rule.checked_at
 
-    has_error_fail = any(
-        (r.severity or "").upper() == "ERROR" and (r.status or "").upper() == "FAIL"
+    has_error_blocking = any(
+        (r.severity or "").upper() == "ERROR"
+        and (r.status or "").upper() in {"FAIL", "WARN"}
         for r in rules
     )
-    overall_status = "FAIL" if has_error_fail else "PASS"
+    overall_status = "FAIL" if has_error_blocking else "PASS"
 
     warning_count = sum(
         1
         for r in rules
-        if (r.severity or "").upper() in {"WARNING", "WARN"} or (r.status or "").upper() == "WARN"
+        if (r.severity or "").upper() in {"WARNING", "WARN"}
+        and (r.status or "").upper() == "FAIL"
     )
 
     source_rows = db.execute(
