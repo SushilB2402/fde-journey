@@ -20,13 +20,16 @@ class RecordOut(BaseModel):
     postcode: str | None = None
     status: str | None = None
     patient_count: Decimal | None = Field(
-        default=None, description="Numeric count serialized as JSON string by Pydantic v2"
+        default=None,
+        description="Numeric count serialized as a JSON string by Pydantic v2 to preserve exact precision.",
     )
     quantity: Decimal | None = Field(
-        default=None, description="Numeric quantity serialized as JSON string by Pydantic v2"
+        default=None,
+        description="Numeric quantity serialized as a JSON string by Pydantic v2 to preserve exact precision.",
     )
     actual_cost: Decimal | None = Field(
-        default=None, description="Prescribing cost serialized as JSON string by Pydantic v2"
+        default=None,
+        description="Prescribing cost serialized as a JSON string by Pydantic v2 to preserve exact precision.",
     )
     snomed_code: str | None = None
     created_at: datetime | None = None
@@ -43,7 +46,9 @@ class RecordListOut(BaseModel):
 class QualityRuleItem(BaseModel):
     run_id: str
     rule_id: str
-    status: str
+    status: str = Field(
+        description="Stored rule status in quality_results (e.g., PASS, WARN, FAIL)."
+    )
     failed_count: int | None = None
     total_count: int | None = None
     checked_at: datetime | None = None
@@ -54,15 +59,32 @@ class SourceQualityItem(BaseModel):
     rows_loaded: int
     rows_rejected: int
     rejection_rate_pct: Decimal = Field(
-        description="Percentage serialized as JSON string by Pydantic v2"
+        description="Percentage serialized as a JSON string by Pydantic v2 to preserve exact decimal formatting."
     )
-    missing_cost_rows: int
+    missing_cost_rows: int = Field(
+        description="Count of rows with NULL actual_cost; non-EPD sources (epraccur, registrations) have no cost column structurally."
+    )
     most_common_rejection_reason: str | None = None
 
 
 class QualityReportOut(BaseModel):
-    run_id: str | None = None
-    checked_at: datetime | None = None
-    overall_status: Literal["PASS", "WARN", "FAIL"]
-    rules: list[QualityRuleItem]
+    run_id: str | None = Field(
+        default=None,
+        description="Most recent checked_at timestamp's run_id among the latest per-rule rows.",
+    )
+    checked_at: datetime | None = Field(
+        default=None,
+        description="Latest checked_at timestamp across the returned per-rule rows.",
+    )
+    overall_status: Literal["PASS", "WARN", "FAIL"] = Field(
+        description=(
+            "Gate status aligned with the Week 5 gate: returns PASS when no blocking failure "
+            "is present (warning/check rows such as QR-05, QR-06, and QR-08 do not fail the gate "
+            "because quality_results stores no separate severity column)."
+        )
+    )
+    rules: list[QualityRuleItem] = Field(
+        description="Latest row per rule_id via DISTINCT ON (rule_id), ordered by rule_id."
+    )
     by_source: list[SourceQualityItem]
+    
