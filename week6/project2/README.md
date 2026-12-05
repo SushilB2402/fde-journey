@@ -1,3 +1,5 @@
+# Week 6 Project 2 — FastAPI & PostgreSQL Stack
+
 ## Quick Start (Docker Compose)
 
 1. **Clone the repository and enter the project folder:**

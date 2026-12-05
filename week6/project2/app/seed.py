@@ -6,8 +6,6 @@ import sys
 from sqlalchemy import create_engine, text
 
 from app.config import settings
-import load as load_module
-import load_quality as load_quality_module
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = BASE_DIR / "sql" / "01_schema.sql"
@@ -28,7 +26,11 @@ def _resolve_db_url() -> str:
 
 def _run_sql_file(engine, sql_path: Path) -> None:
     sql_text = sql_path.read_text(encoding="utf-8-sig")
-    statements = [stmt.lstrip("\ufeff").strip() for stmt in sql_text.split(";") if stmt.lstrip("\ufeff").strip()]
+    statements = [
+        stmt.lstrip("\ufeff").strip()
+        for stmt in sql_text.split(";")
+        if stmt.lstrip("\ufeff").strip()
+    ]
     with engine.begin() as conn:
         for stmt in statements:
             conn.execute(text(stmt))
@@ -48,29 +50,26 @@ def run_seed() -> None:
     db_url = _resolve_db_url()
     engine = create_engine(db_url, future=True)
 
-    # Ensure modules are importable and schema/views are applied idempotently
-    _ = (load_module, load_quality_module)
-
     print("Applying schema...")
     _run_sql_file(engine, SCHEMA_PATH)
 
     child_env = os.environ.copy()
     child_env["DATABASE_URL"] = db_url
 
-    seed_csv = os.getenv("SEED_DATA_PATH", "").strip()
+    seed_csv = os.getenv("SEED_DATA_PATH", "/app/data/loaded.csv").strip()
     if seed_csv and Path(seed_csv).exists():
         run_id = os.getenv("SEED_RUN_ID", "docker_seed")
         print(f"Loading seed records from {seed_csv} (run_id={run_id})...")
-        _invoke_script("load.py", ["--csv", seed_csv, "--run-id", run_id], child_env)
+        _invoke_script("load.py", [seed_csv, "--run-id", run_id], child_env)
     else:
-        print("No SEED_DATA_PATH file found; skipping CSV record load.")
+        print(f"Seed CSV not found at '{seed_csv}'; skipping CSV record load.")
 
-    seed_report = os.getenv("SEED_REPORT_PATH", "").strip()
+    seed_report = os.getenv("SEED_REPORT_PATH", "/app/seed/latest.md").strip()
     if seed_report and Path(seed_report).exists():
         print(f"Loading quality report from {seed_report}...")
-        _invoke_script("load_quality.py", ["--report", seed_report], child_env)
+        _invoke_script("load_quality.py", [seed_report], child_env)
     else:
-        print("No SEED_REPORT_PATH file found; skipping quality report load.")
+        print(f"Seed report not found at '{seed_report}'; skipping quality report load.")
 
     print("Applying views...")
     _run_sql_file(engine, VIEWS_PATH)
@@ -79,3 +78,4 @@ def run_seed() -> None:
 
 if __name__ == "__main__":
     run_seed()
+    
