@@ -27,8 +27,8 @@ def _resolve_db_url() -> str:
 
 
 def _run_sql_file(engine, sql_path: Path) -> None:
-    sql_text = sql_path.read_text(encoding="utf-8")
-    statements = [stmt.strip() for stmt in sql_text.split(";") if stmt.strip()]
+    sql_text = sql_path.read_text(encoding="utf-8-sig")
+    statements = [stmt.lstrip("\ufeff").strip() for stmt in sql_text.split(";") if stmt.lstrip("\ufeff").strip()]
     with engine.begin() as conn:
         for stmt in statements:
             conn.execute(text(stmt))
@@ -79,4 +79,3 @@ def run_seed() -> None:
 
 if __name__ == "__main__":
     run_seed()
-    
