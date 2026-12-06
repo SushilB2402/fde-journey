@@ -2,9 +2,10 @@ import argparse
 import json
 import math
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse
 
 import pandas as pd
 from sqlalchemy import create_engine, text
@@ -41,7 +42,8 @@ def validate_csv_columns(csv_path: Path) -> None:
             f"CSV '{csv_path}' is missing required columns: {', '.join(missing)}. "
             "Check that you passed the cleaned Week 5 loaded CSV rather than a raw source file."
         )
-    
+
+
 def clean_str(val):
     if val is None or pd.isna(val):
         return None
@@ -117,6 +119,9 @@ def load_csv_in_chunks(
     run_id: str | None = None,
     db_name: str | None = None,
 ):
+    csv_path = Path(csv_path)
+    validate_csv_columns(csv_path)
+
     if not csv_path.exists():
         raise FileNotFoundError(f"CSV file not found: {csv_path}")
 
@@ -229,7 +234,13 @@ def load_csv_in_chunks(
     epd_missing_cost = 0
     chunk_num = 0
 
-    for chunk in pd.read_csv(csv_path, chunksize=chunksize, dtype=str, keep_default_na=False):
+    for chunk in pd.read_csv(
+        csv_path,
+        chunksize=chunksize,
+        dtype=str,
+        keep_default_na=False,
+        encoding="utf-8-sig",
+    ):
         chunk_num += 1
         rows_to_insert = []
         rows_to_reject = []
@@ -262,7 +273,7 @@ def load_csv_in_chunks(
             if src == "epd":
                 epd_rows += 1
                 if cost is None:
-                    epd_missing_cost += 1            
+                    epd_missing_cost += 1
             if cost is None:
                 missing_cost_count += 1
 
@@ -305,7 +316,7 @@ def load_csv_in_chunks(
             "failed_count": epd_missing_cost,
             "total_count": epd_rows,
         })
-        
+
         db_count = conn.execute(text("SELECT count(*) FROM records")).scalar_one()
         rej_count = conn.execute(text("SELECT count(*) FROM rejected_records")).scalar_one()
 
@@ -333,4 +344,13 @@ def parse_args():
 
 if __name__ == "__main__":
     args = parse_args()
-    load_csv_in_chunks(args.csv_path, chunksize=args.chunksize, run_id=args.run_id, db_name=args.db_name)
+    try:
+        load_csv_in_chunks(
+            args.csv_path,
+            chunksize=args.chunksize,
+            run_id=args.run_id,
+            db_name=args.db_name,
+        )
+    except ValueError as e:
+        sys.exit(f"error: {e}")
+        
