@@ -19,7 +19,7 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2) and Git.
    Copy-Item .env.example .env
    ```
 
-   Set `POSTGRES_PASSWORD` and `API_KEY` to new random values. One way to make a key (PowerShell):
+   `.env.example` holds placeholders (`change...`). Replace both `POSTGRES_PASSWORD` and `API_KEY` with new random values. If you leave the placeholders in, anyone who reads the repository knows your API key. One way to make a key (PowerShell):
 
    ```powershell
    python -c "import secrets; print(secrets.token_urlsafe(32))"
@@ -43,6 +43,8 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2) and Git.
    curl -H "X-API-Key: YOUR_API_KEY" http://localhost:8000/quality-report
    ```
 
+   In Windows PowerShell, `curl` is an alias for `Invoke-WebRequest` and does not accept `-H`. Use `curl.exe` instead of `curl`.
+
    Expected: `/health` returns 200, `/records` returns `total` 85684, and `/quality-report` returns `overall_status` PASS with 11 rules. A request without the key returns 401.
 
 5. Interactive docs: open http://localhost:8000/docs, click **Authorize**, paste the key, and try the endpoints.
@@ -50,7 +52,9 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2) and Git.
 6. Stop the stack. Add `-v` to also delete the database volume and start from scratch:
 
    ```bash
+   # stop, keep the data
    docker compose down
+   # stop and delete the data
    docker compose down -v
    ```
 
@@ -66,11 +70,22 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2) and Git.
 
 All settings come from environment variables (see `.env.example`). `POSTGRES_PASSWORD` and `API_KEY` are required; Compose refuses to start without them.
 
-## Loading data by hand
+## Running the scripts on your own machine
+
+The Docker stack does all of this for you. To run `load.py`, `load_quality.py` or the tests from a local Python environment instead:
 
 ```bash
+python -m venv .venv
+pip install -r requirements.txt
+```
+
+In `.env`, `POSTGRES_HOST` is `db`, which only resolves inside Docker. From your own machine, override it for the session:
+
+```powershell
+$env:POSTGRES_HOST = "localhost"
 python load.py data/loaded.csv --run-id my_run
 python load_quality.py seed/latest.md --run-id my_run
+Remove-Item Env:POSTGRES_HOST
 ```
 
 `load.py` checks that the CSV has the required columns before it loads anything.
@@ -79,9 +94,13 @@ python load_quality.py seed/latest.md --run-id my_run
 
 The tests need a separate, loaded scratch database so they never touch real data:
 
+Create the scratch database and load it with `load.py` and `load_quality.py` first, using `$env:POSTGRES_DB = "project2_scratch_db"` and the host override above. Then:
+
 ```powershell
+$env:POSTGRES_HOST = "localhost"
 $env:TEST_POSTGRES_DB = "project2_scratch_db"
 pytest
+Remove-Item Env:POSTGRES_HOST, Env:TEST_POSTGRES_DB
 ```
 
 ## Security notes
