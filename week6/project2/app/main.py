@@ -144,7 +144,7 @@ def get_record(record_id: int, db: Session = Depends(get_db)):
         "Returns the latest row per rule_id via DISTINCT ON (rule_id) so rules from "
         "earlier or separate runs (such as RULE_EPD_NON_NULL_ACTUAL_COST) remain visible. "
         "overall_status is FAIL when any ERROR-severity rule has status FAIL or WARN; "
-        "warning_count counts WARNING-severity rules with status FAIL. "
+        "warning_count counts WARNING-severity rules with status FAIL or WARN. "
         "Decimal fields (such as rejection_rate_pct) are serialized as JSON strings by Pydantic v2."
     ),
 )
