@@ -1,8 +1,91 @@
-# Week 6 Project 2 — FastAPI & PostgreSQL Stack
+# Week 6 Project 2: FastAPI and PostgreSQL stack
 
-## Quick Start (Docker Compose)
+A small data service. A Postgres 16 database holds loaded EPD prescribing records and the Week 5 data quality results. A FastAPI app serves them behind an API key. Docker Compose runs everything.
 
-1. **Clone the repository and enter the project folder:**
+## Quick start (Docker Compose)
+
+Requirements: Docker Desktop (or Docker Engine with Compose v2) and Git.
+
+1. Clone the repository and enter the project folder:
+
    ```bash
-   git clone [https://github.com/SushilB2402/fde-journey.git](https://github.com/SushilB2402/fde-journey.git)
+   git clone https://github.com/SushilB2402/fde-journey.git
    cd fde-journey/week6/project2
+   ```
+
+2. Create your `.env` from the example, then put real secrets in it. The file is git-ignored and must never be committed.
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Set `POSTGRES_PASSWORD` and `API_KEY` to new random values. One way to make a key (PowerShell):
+
+   ```powershell
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+   Save `.env` as plain ASCII or UTF-8 without a BOM. In Windows PowerShell 5, use `-Encoding ascii` when you write it from a script.
+
+3. Build and start the stack:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+   Start-up order is: `db` becomes healthy, `seed` runs once (applies the schema, loads `data/loaded.csv` and `seed/latest.md`, applies the views), then `api` starts.
+
+4. Check that it works (replace `YOUR_API_KEY` with the value from `.env`):
+
+   ```bash
+   curl http://localhost:8000/health
+   curl -H "X-API-Key: YOUR_API_KEY" "http://localhost:8000/records?limit=5"
+   curl -H "X-API-Key: YOUR_API_KEY" http://localhost:8000/quality-report
+   ```
+
+   Expected: `/health` returns 200, `/records` returns `total` 85684, and `/quality-report` returns `overall_status` PASS with 11 rules. A request without the key returns 401.
+
+5. Interactive docs: open http://localhost:8000/docs, click **Authorize**, paste the key, and try the endpoints.
+
+6. Stop the stack. Add `-v` to also delete the database volume and start from scratch:
+
+   ```bash
+   docker compose down
+   docker compose down -v
+   ```
+
+## Endpoints
+
+| Path | Auth | Purpose |
+| --- | --- | --- |
+| `GET /health` | none | Liveness check |
+| `GET /records` | `X-API-Key` | Paged records, with `limit` and `offset` |
+| `GET /quality-report` | `X-API-Key` | Latest result per quality rule |
+
+## Configuration
+
+All settings come from environment variables (see `.env.example`). `POSTGRES_PASSWORD` and `API_KEY` are required; Compose refuses to start without them.
+
+## Loading data by hand
+
+```bash
+python load.py data/loaded.csv --run-id my_run
+python load_quality.py seed/latest.md --run-id my_run
+```
+
+`load.py` checks that the CSV has the required columns before it loads anything.
+
+## Tests
+
+The tests need a separate, loaded scratch database so they never touch real data:
+
+```powershell
+$env:TEST_POSTGRES_DB = "project2_scratch_db"
+pytest
+```
+
+## Security notes
+
+- Never commit `.env`. Only `.env.example`, with placeholders, belongs in Git.
+- If a key or password is ever printed or committed, rotate it.
+- The database port is published on `127.0.0.1` only.
