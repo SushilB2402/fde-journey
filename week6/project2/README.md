@@ -79,10 +79,10 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-In `.env`, `POSTGRES_HOST` is `db`, which only resolves inside Docker. From your own machine, override it for the session:
+In `.env`, `POSTGRES_HOST` is `db`, which only resolves inside Docker. From your own machine, override it for the session. Use 127.0.0.1, not localhost: on Windows localhost can try IPv6 first and every connection then stalls:
 
 ```powershell
-$env:POSTGRES_HOST = "localhost"
+$env:POSTGRES_HOST = "127.0.0.1"
 python load.py data/loaded.csv --run-id my_run
 python load_quality.py seed/latest.md --run-id my_run
 Remove-Item Env:POSTGRES_HOST
@@ -94,10 +94,22 @@ Remove-Item Env:POSTGRES_HOST
 
 The tests need a separate, loaded scratch database so they never touch real data:
 
-Create the scratch database and load it with `load.py` and `load_quality.py` first, using `$env:POSTGRES_DB = "project2_scratch_db"` and the host override above. Then:
+The tests need a separate scratch database with the schema, views, data and quality report loaded, so they never touch real data. Create it once (the stack must be running):
 
 ```powershell
-$env:POSTGRES_HOST = "localhost"
+docker compose exec -T db psql -U app_user -d postgres -c "CREATE DATABASE project2_scratch_db"
+Get-Content sql\01_schema.sql -Raw | docker compose exec -T db psql -U app_user -d project2_scratch_db -v ON_ERROR_STOP=1
+Get-Content sql\02_views.sql -Raw | docker compose exec -T db psql -U app_user -d project2_scratch_db -v ON_ERROR_STOP=1
+$env:POSTGRES_HOST = "127.0.0.1"
+python load.py data/loaded.csv --run-id scratch --db-name project2_scratch_db
+python load_quality.py seed/latest.md --db-name project2_scratch_db
+Remove-Item Env:POSTGRES_HOST
+```
+
+Then run the tests:
+
+```powershell
+$env:POSTGRES_HOST = "127.0.0.1"
 $env:TEST_POSTGRES_DB = "project2_scratch_db"
 pytest
 Remove-Item Env:POSTGRES_HOST, Env:TEST_POSTGRES_DB
