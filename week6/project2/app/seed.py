@@ -25,6 +25,8 @@ def _resolve_db_url() -> str:
 
 
 def _run_sql_file(engine, sql_path: Path) -> None:
+    if not sql_path.exists():
+        raise FileNotFoundError(f"SQL file not found: {sql_path}")
     sql_text = sql_path.read_text(encoding="utf-8-sig")
     statements = [
         stmt.lstrip("\ufeff").strip()
@@ -57,19 +59,27 @@ def run_seed() -> None:
     child_env["DATABASE_URL"] = db_url
 
     seed_csv = os.getenv("SEED_DATA_PATH", "/app/data/loaded.csv").strip()
-    if seed_csv and Path(seed_csv).exists():
-        run_id = os.getenv("SEED_RUN_ID", "docker_seed")
-        print(f"Loading seed records from {seed_csv} (run_id={run_id})...")
-        _invoke_script("load.py", [seed_csv, "--run-id", run_id], child_env)
+    if seed_csv:
+        csv_path = Path(seed_csv)
+        if csv_path.exists():
+            run_id = os.getenv("SEED_RUN_ID", "docker_seed")
+            print(f"Loading seed records from {csv_path} (run_id={run_id})...")
+            _invoke_script("load.py", [str(csv_path), "--run-id", run_id], child_env)
+        else:
+            print(f"Warning: seed CSV file not found at '{csv_path}'; skipping record load.")
     else:
-        print(f"Seed CSV not found at '{seed_csv}'; skipping CSV record load.")
+        print("SEED_DATA_PATH not set; skipping record load.")
 
     seed_report = os.getenv("SEED_REPORT_PATH", "/app/seed/latest.md").strip()
-    if seed_report and Path(seed_report).exists():
-        print(f"Loading quality report from {seed_report}...")
-        _invoke_script("load_quality.py", [seed_report], child_env)
+    if seed_report:
+        report_path = Path(seed_report)
+        if report_path.exists():
+            print(f"Loading quality report from {report_path}...")
+            _invoke_script("load_quality.py", [str(report_path)], child_env)
+        else:
+            print(f"Warning: seed report file not found at '{report_path}'; skipping quality report load.")
     else:
-        print(f"Seed report not found at '{seed_report}'; skipping quality report load.")
+        print("SEED_REPORT_PATH not set; skipping quality report load.")
 
     print("Applying views...")
     _run_sql_file(engine, VIEWS_PATH)
@@ -77,5 +87,7 @@ def run_seed() -> None:
 
 
 if __name__ == "__main__":
-    run_seed()
-    
+    try:
+        run_seed()
+    except (FileNotFoundError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"error: {exc}")

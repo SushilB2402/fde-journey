@@ -134,31 +134,13 @@ def load_csv_in_chunks(
 
     upsert_sql = text("""
         INSERT INTO records (
-            source,
-            source_row,
-            practice_code,
-            practice_name,
-            postcode,
-            status,
-            patient_count,
-            quantity,
-            actual_cost,
-            snomed_code,
-            updated_at
-        )
+            source, source_row, practice_code, practice_name, postcode,
+            status, patient_count, quantity, actual_cost, snomed_code, updated_at
+                )
         VALUES (
-            :source,
-            :source_row,
-            :practice_code,
-            :practice_name,
-            :postcode,
-            :status,
-            :patient_count,
-            :quantity,
-            :actual_cost,
-            :snomed_code,
-            now()
-        )
+            :source, :source_row, :practice_code, :practice_name, :postcode,
+            :status, :patient_count, :quantity, :actual_cost, :snomed_code, now()
+                )
         ON CONFLICT (source, source_row) DO UPDATE
         SET
             practice_code = EXCLUDED.practice_code,
