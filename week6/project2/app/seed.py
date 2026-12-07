@@ -66,7 +66,7 @@ def run_seed() -> None:
             print(f"Loading seed records from {csv_path} (run_id={run_id})...")
             _invoke_script("load.py", [str(csv_path), "--run-id", run_id], child_env)
         else:
-            print(f"Warning: seed CSV file not found at '{csv_path}'; skipping record load.")
+            sys.exit(f"error: seed CSV file not found at '{csv_path}'")
     else:
         print("SEED_DATA_PATH not set; skipping record load.")
 
@@ -77,7 +77,7 @@ def run_seed() -> None:
             print(f"Loading quality report from {report_path}...")
             _invoke_script("load_quality.py", [str(report_path)], child_env)
         else:
-            print(f"Warning: seed report file not found at '{report_path}'; skipping quality report load.")
+            sys.exit(f"error: seed report file not found at '{report_path}'")
     else:
         print("SEED_REPORT_PATH not set; skipping quality report load.")
 
@@ -91,3 +91,4 @@ if __name__ == "__main__":
         run_seed()
     except (FileNotFoundError, subprocess.CalledProcessError) as exc:
         sys.exit(f"error: {exc}")
+        
