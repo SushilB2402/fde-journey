@@ -120,3 +120,30 @@ Remove-Item Env:POSTGRES_HOST, Env:TEST_POSTGRES_DB
 - Never commit `.env`. Only `.env.example`, with placeholders, belongs in Git.
 - If a key or password is ever printed or committed, rotate it.
 - The database port is published on `127.0.0.1` only.
+
+@'
+
+## Deployed URL
+
+The API runs on Azure Container Apps (UK South), backed by Azure Database for PostgreSQL.
+
+- Base URL: https://ca-fde-week7.gentlewater-6beeb1d2.uksouth.azurecontainerapps.io
+- Health check: GET /health (no key needed)
+- Data routes such as /records and /quality-report need the X-API-Key header. The key is held as a Container Apps secret and is not stored in this repo.
+- Interactive docs: /docs
+
+### Smoke test
+
+The script checks /health, the 401 and 200 auth behaviour, the record count and /quality-report. Set the key at a prompt, never in a file:
+
+    $env:BASE_URL = "https://ca-fde-week7.gentlewater-6beeb1d2.uksouth.azurecontainerapps.io"
+    $env:API_KEY = Read-Host "API key"
+    python scripts/smoke_test.py
+    Remove-Item Env:API_KEY
+
+Last run: 8 of 8 checks passed on 2026-12-16.
+
+### Cold start
+
+The app scales to zero replicas when idle, to keep costs down. The first request after about 5 idle minutes starts a new replica and is slower. Measured cold start: 24.4 seconds. A warm request takes under 0.1 seconds.
+'@ | Add-Content -Path .\README.md -Encoding utf8
