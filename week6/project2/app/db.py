@@ -11,6 +11,7 @@ DATABASE_URL = URL.create(
     host=settings.postgres_host,
     port=settings.postgres_port,
     database=settings.postgres_db,
+    query={"sslmode": settings.postgres_sslmode},
 )
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
