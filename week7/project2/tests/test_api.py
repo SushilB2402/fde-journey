@@ -221,6 +221,3 @@ def test_quality_report_matches_sql_and_gate_semantics(
             Decimal(str(db_src["rejection_rate_pct"]))
         )
         
-
-def test_g2_drill_must_fail():
-    assert 1 == 2
