@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response, Security, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,10 +16,11 @@ from app.schemas import (
     SourceQualityItem,
 )
 
+logger = logging.getLogger(__name__)
+
 API_DESCRIPTION = """
 Read and quality-reporting API for the Week 6 healthcare prescribing and reference dataset.
 
-### Authentication
 * **`/health`** is public so container and monitoring health checks can probe database reachability without credentials.
 * **`/records`**, **`/records/{record_id}`**, and **`/quality-report`** require a valid **`X-API-Key`** header.
   Click **Authorize** above and enter your API key before running protected endpoints in `/docs`.
@@ -46,7 +49,8 @@ def health(response: Response, db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1")).scalar_one()
         return HealthOut(status="ok", database="up")
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
+        logger.warning("Database health check failed: %s", exc)
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return HealthOut(status="degraded", database="down")
 

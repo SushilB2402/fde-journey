@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "week7-**"]
+    paths:
+      - "week7/project2/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "week7/project2/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+# Least privilege: the jobs only need to read the repository.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: week7/project2
+    env:
+      # Throwaway values for the CI-only database. Not real secrets.
+      POSTGRES_HOST: localhost
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+      POSTGRES_DB: project2_scratch_db
+      TEST_POSTGRES_DB: project2_scratch_db
+      PGPASSWORD: ci-only-not-a-secret
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: project2_scratch_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_user -d project2_scratch_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: week7/project2/requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Fail on stray markdown in Python files
+        run: |
+          if grep -rnE '```|\[cite' --include='*.py' app tests scripts; then
+            echo "Stray markdown found in a Python file"
+            exit 1
+          fi
+
+      - name: Check that every Python file compiles
+        run: python -m compileall -q app scripts tests
+
+      - name: Create the schema and views
+        run: |
+          psql -h localhost -U app_user -d project2_scratch_db -v ON_ERROR_STOP=1 -f sql/01_schema.sql
+          psql -h localhost -U app_user -d project2_scratch_db -v ON_ERROR_STOP=1 -f sql/02_views.sql
+
+      - name: Load the scratch data
+        # The data files are tracked in week6/project2; week7/project2 ignores them.
+        run: |
+          python load.py ../../week6/project2/data/loaded.csv --run-id ci --db-name project2_scratch_db
+          python load_quality.py ../../week6/project2/seed/latest.md --db-name project2_scratch_db
+
+      - name: Run the tests
+        run: python -m pytest -q --tb=short
+
+  build-image:
+    name: build-image
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: week7/project2
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build the image (no push)
+        run: docker build --tag fde-api:ci .
+
+      - name: Check the image runs as a non-root user
+        run: |
+          user="$(docker run --rm --entrypoint id fde-api:ci -un)"
+          echo "Container user: $user"
+          test "$user" != "root"

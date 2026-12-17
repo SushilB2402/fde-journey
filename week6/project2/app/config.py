@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     postgres_db: str = "project2_db"
     postgres_user: str = "app_user"
     postgres_password: SecretStr
+    postgres_sslmode: str = "prefer"
     api_key: SecretStr
 
 
