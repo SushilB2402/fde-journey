@@ -121,7 +121,6 @@ Remove-Item Env:POSTGRES_HOST, Env:TEST_POSTGRES_DB
 - If a key or password is ever printed or committed, rotate it.
 - The database port is published on `127.0.0.1` only.
 
-@'
 
 ## Deployed URL
 
@@ -146,4 +145,3 @@ Last run: 8 of 8 checks passed on 2026-12-16.
 ### Cold start
 
 The app scales to zero replicas when idle, to keep costs down. The first request after about 5 idle minutes starts a new replica and is slower. Measured cold start: 24.4 seconds. A warm request takes under 0.1 seconds.
-'@ | Add-Content -Path .\README.md -Encoding utf8
