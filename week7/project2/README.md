@@ -166,3 +166,7 @@ The app scales to zero replicas when idle, to keep costs down. The first request
 - The Postgres firewall rule `AllowAzureServices` lets any Azure-hosted service try to connect. A password and SSL are still required. Tightening it needs the app's outbound IPs, which can change, or private networking.
 - The API key is a single shared key with no per-user control and no automatic expiry; rotation is a manual command sequence.
 - Tests that need Postgres run only where a database is available.
+
+### Badge
+
+[![CI](https://github.com/SushilB2402/fde-journey/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SushilB2402/fde-journey/actions/workflows/ci.yml)
