@@ -121,7 +121,6 @@ Remove-Item Env:POSTGRES_HOST, Env:TEST_POSTGRES_DB
 - If a key or password is ever printed or committed, rotate it.
 - The database port is published on `127.0.0.1` only.
 
-@'
 
 ## Deployed URL
 
@@ -146,4 +145,24 @@ Last run: 8 of 8 checks passed on 2026-12-16.
 ### Cold start
 
 The app scales to zero replicas when idle, to keep costs down. The first request after about 5 idle minutes starts a new replica and is slower. Measured cold start: 24.4 seconds. A warm request takes under 0.1 seconds.
-'@ | Add-Content -Path .\README.md -Encoding utf8
+
+
+## Cost and security notes
+
+### Cost
+- Estimated running cost is about 17.50 to 28.50 GBP per month; the managed Postgres server is the largest part (about 13.50 GBP). The detail is in `week7/notes/cost_notes.md`.
+- A monthly budget of 25 GBP alerts at 50% actual, 90% actual and 100% forecast. Alerts are notifications only; nothing stops resources at the limit.
+- The Container App scales to zero when idle, so compute costs almost nothing between requests. The price is a cold start of about 24 seconds on the first request after roughly 5 idle minutes. I kept minimum replicas at 0 because this is a learning project; a production service would keep one replica warm.
+- The whole resource group is deleted at the end of Week 7. Stopping Postgres is not enough, because storage keeps billing and a stopped server restarts after 7 days.
+
+### Security
+- Passwords and the API key are held as Container Apps secrets and referenced with `secretref`; none are in the image, the repository or the notes. Both were rotated and tested on 2026-12-17. Key Vault is not used; app secrets were an accepted simplification.
+- The container runs as a non-root user and the registry admin user is disabled; the app pulls images with its own identity.
+- Postgres requires SSL and has no direct access from my laptop (the laptop firewall rule was removed after seeding).
+- The app database role is not a superuser and owns only its own database.
+- Data routes return 401 without a valid `X-API-Key`; only `/health` is public.
+
+### Accepted trade-offs
+- The Postgres firewall rule `AllowAzureServices` lets any Azure-hosted service try to connect. A password and SSL are still required. Tightening it needs the app's outbound IPs, which can change, or private networking.
+- The API key is a single shared key with no per-user control and no automatic expiry; rotation is a manual command sequence.
+- Tests that need Postgres run only where a database is available.
