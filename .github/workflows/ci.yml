@@ -8,9 +8,7 @@ on:
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "week7/project2/**"
-      - ".github/workflows/ci.yml"
+    
   workflow_dispatch:
 
 # Least privilege: the jobs only need to read the repository.
