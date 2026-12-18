@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import api_key_header, require_api_key
 from app.db import get_db
+from app.observability import configure_telemetry, install_request_logging
 from app.schemas import (
     HealthOut,
     QualityReportOut,
@@ -25,6 +26,8 @@ Read and quality-reporting API for the Week 6 healthcare prescribing and referen
 * **`/records`**, **`/records/{record_id}`**, and **`/quality-report`** require a valid **`X-API-Key`** header.
   Click **Authorize** above and enter your API key before running protected endpoints in `/docs`.
 """
+
+configure_telemetry()
 
 app = FastAPI(
     title="NHS Prescribing & Reference Data API",
@@ -226,3 +229,5 @@ def quality_report(db: Session = Depends(get_db)):
 
 
 app.include_router(data_router)
+
+install_request_logging(app)
