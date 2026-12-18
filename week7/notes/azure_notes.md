@@ -97,6 +97,21 @@
 - **Tests:** 9 of 13 pass locally. The 4 database tests need a Postgres host named `db` (the Compose network); CI will need a Postgres service container (G1).
 - **Data files:** `week6/project2` tracks `data/loaded.csv` (6.6 MB) and `seed/latest.md`; `week7/project2` ignores `data/` and `seed/` to avoid storing the same file twice.
 
+## CI with GitHub Actions (G1 — 2026-12-17)
+- **Workflow:** `.github/workflows/ci.yml` at the repository root. The repository holds several weeks, so each job sets `working-directory: week7/project2`.
+- **Job `test`:** Python 3.12 (the image uses `python:3.12-slim`), a Postgres 16 service container with a CI-only throwaway password (not a real secret), schema and views from `sql/`, data and the quality report from `week6/project2/data` and `week6/project2/seed` (the week 7 folder ignores them), then `pytest`. Dependencies come from `requirements-dev.txt`.
+- **Job `build-image`:** runs only if `test` passes; builds the Docker image without pushing and checks that the container user is not root.
+- **Guardrails in the workflow:** read-only permissions (`contents: read`), actions pinned to major tags (`checkout@v4`, `setup-python@v5`), a check that fails on stray markdown in Python files, and a compile check.
+- **Result:** run #1 on the branch passed in 1 min 31 s; PR #20 merged into `main`; the README badge on `main` shows passing.
+- **Public repository:** everything pushed is visible, so no secrets in files or logs. For a deploy workflow (G3) use OIDC with no stored secrets and limit trust to `main`.
+
+## Blocking bad merges (G2 — 2026-12-17)
+- **Ruleset `protect-main`:** pull request required, required checks `test` and `build-image`, force pushes blocked, empty bypass list. A direct push to `main` was rejected with `GH013` ("Changes must be made through a pull request" and "2 of 2 required status checks are expected").
+- **Drill (PR #21):** a broken `COPY` in the Dockerfile turned `build-image` red and the required check blocked the merge; a deliberately failing test turned `test` red (exit code 1) and `build-image` was skipped; reverting both turned everything green. Squash merged as `5cacaf3`; the net change is only the `ci.yml` fix.
+- **Trap found:** with a `paths` filter on `pull_request`, a PR that only changes notes never starts the required checks and can never merge. Removed the filter from `pull_request`.
+- **Mistake caught:** the first "break the test" commit held only the `ci.yml` change because the test edit was never made, so `test` stayed green. Found with `git show --stat`; check what a commit contains before trusting its message.
+- **Working rule from now on:** every change to `main`, even notes, goes through a branch and a pull request.
+
 ## M1 - Logs and Application Insights (Fri 18 Dec 2026)
 
 ### What I set up
