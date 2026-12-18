@@ -96,3 +96,26 @@
 - **Tooling:** `psql` is not installed on this laptop; use `docker run --rm -e PGPASSWORD postgres:16 psql "host=... sslmode=require"`.
 - **Tests:** 9 of 13 pass locally. The 4 database tests need a Postgres host named `db` (the Compose network); CI will need a Postgres service container (G1).
 - **Data files:** `week6/project2` tracks `data/loaded.csv` (6.6 MB) and `seed/latest.md`; `week7/project2` ignores `data/` and `seed/` to avoid storing the same file twice.
+
+## M1 - Logs and Application Insights (Fri 18 Dec 2026)
+
+### What I set up
+- Console logs: `az containerapp logs show --name ca-fde-week7 --resource-group rg-fde-week7 --type console --tail 30`
+- Log Analytics workspace `workspace-rgfdeweek79ZIv`, table `ContainerAppConsoleLogs_CL` (columns `ContainerAppName_s`, `Log_s`). Query the workspace with `az monitor log-analytics query --workspace <customerId> --analytics-query "..."`.
+- One log line per request from `app/observability.py`: `request method=GET path=/records status=200 duration_ms=18.1`. It records the path only, never the query string, headers or the key.
+- Application Insights `appi-fde-week7` (workspace-based). The connection string is the app secret `appinsights-connection-string`, used as `APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:...`. The app calls `configure_azure_monitor()` only when that variable is set.
+- Daily cap on the workspace: 0.1 GB a day.
+- Deployed as image `fde-api:v5` (main `b59042b`, PR #22), revision `ca-fde-week7--0000007`.
+
+### Evidence
+- After rotating the API key I ran `scripts/smoke_test.py` 4 times, 5 seconds apart: 8/8 passed each time (24 requests), plus one health check.
+- All 25 requests were found in the `AppRequests` table: GET /health 200 x9, GET /records 401 x8, GET /records 200 x4, GET /quality-report 200 x4. Two extra GET / 404 rows are platform probes.
+- Durations agree with the console lines to within about 1-2 ms (401 about 1 ms, /health 6-9 ms, /records 200 16-19 ms, /quality-report 36-40 ms).
+- No log line contains the key or a password. The only match for "password" is the old D4 error line, which holds no value.
+
+### Things to remember
+- `az monitor app-insights query` returned nothing, while the same data was in the workspace. Use `az monitor log-analytics query` against `AppRequests` as the check.
+- The Azure Monitor distro samples at about 5 traces a second by default. Pace test traffic, or requests found can be lower than requests sent.
+- The smoke test needs `BASE_URL` and `API_KEY` set in the shell. Clear `API_KEY` afterwards.
+- Application Insights timestamps mark the start of a request and console lines mark the end, so match by status and duration, not by exact time.
+
