@@ -96,3 +96,41 @@
 - **Tooling:** `psql` is not installed on this laptop; use `docker run --rm -e PGPASSWORD postgres:16 psql "host=... sslmode=require"`.
 - **Tests:** 9 of 13 pass locally. The 4 database tests need a Postgres host named `db` (the Compose network); CI will need a Postgres service container (G1).
 - **Data files:** `week6/project2` tracks `data/loaded.csv` (6.6 MB) and `seed/latest.md`; `week7/project2` ignores `data/` and `seed/` to avoid storing the same file twice.
+
+## CI with GitHub Actions (G1 — 2026-12-17)
+- **Workflow:** `.github/workflows/ci.yml` at the repository root. The repository holds several weeks, so each job sets `working-directory: week7/project2`.
+- **Job `test`:** Python 3.12 (the image uses `python:3.12-slim`), a Postgres 16 service container with a CI-only throwaway password (not a real secret), schema and views from `sql/`, data and the quality report from `week6/project2/data` and `week6/project2/seed` (the week 7 folder ignores them), then `pytest`. Dependencies come from `requirements-dev.txt`.
+- **Job `build-image`:** runs only if `test` passes; builds the Docker image without pushing and checks that the container user is not root.
+- **Guardrails in the workflow:** read-only permissions (`contents: read`), actions pinned to major tags (`checkout@v4`, `setup-python@v5`), a check that fails on stray markdown in Python files, and a compile check.
+- **Result:** run #1 on the branch passed in 1 min 31 s; PR #20 merged into `main`; the README badge on `main` shows passing.
+- **Public repository:** everything pushed is visible, so no secrets in files or logs. For a deploy workflow (G3) use OIDC with no stored secrets and limit trust to `main`.
+
+## Blocking bad merges (G2 — 2026-12-17)
+- **Ruleset `protect-main`:** pull request required, required checks `test` and `build-image`, force pushes blocked, empty bypass list. A direct push to `main` was rejected with `GH013` ("Changes must be made through a pull request" and "2 of 2 required status checks are expected").
+- **Drill (PR #21):** a broken `COPY` in the Dockerfile turned `build-image` red and the required check blocked the merge; a deliberately failing test turned `test` red (exit code 1) and `build-image` was skipped; reverting both turned everything green. Squash merged as `5cacaf3`; the net change is only the `ci.yml` fix.
+- **Trap found:** with a `paths` filter on `pull_request`, a PR that only changes notes never starts the required checks and can never merge. Removed the filter from `pull_request`.
+- **Mistake caught:** the first "break the test" commit held only the `ci.yml` change because the test edit was never made, so `test` stayed green. Found with `git show --stat`; check what a commit contains before trusting its message.
+- **Working rule from now on:** every change to `main`, even notes, goes through a branch and a pull request.
+
+## M1 - Logs and Application Insights (Fri 18 Dec 2026)
+
+### What I set up
+- Console logs: `az containerapp logs show --name ca-fde-week7 --resource-group rg-fde-week7 --type console --tail 30`
+- Log Analytics workspace `workspace-rgfdeweek79ZIv`, table `ContainerAppConsoleLogs_CL` (columns `ContainerAppName_s`, `Log_s`). Query the workspace with `az monitor log-analytics query --workspace <customerId> --analytics-query "..."`.
+- One log line per request from `app/observability.py`: `request method=GET path=/records status=200 duration_ms=18.1`. It records the path only, never the query string, headers or the key.
+- Application Insights `appi-fde-week7` (workspace-based). The connection string is the app secret `appinsights-connection-string`, used as `APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:...`. The app calls `configure_azure_monitor()` only when that variable is set.
+- Daily cap on the workspace: 0.1 GB a day.
+- Deployed as image `fde-api:v5` (main `b59042b`, PR #22), revision `ca-fde-week7--0000007`.
+
+### Evidence
+- After rotating the API key I ran `scripts/smoke_test.py` 4 times, 5 seconds apart: 8/8 passed each time (24 requests), plus one health check.
+- All 25 requests were found in the `AppRequests` table: GET /health 200 x9, GET /records 401 x8, GET /records 200 x4, GET /quality-report 200 x4. Two extra GET / 404 rows are platform probes.
+- Durations agree with the console lines to within about 1-2 ms (401 about 1 ms, /health 6-9 ms, /records 200 16-19 ms, /quality-report 36-40 ms).
+- No log line contains the key or a password. The only match for "password" is the old D4 error line, which holds no value.
+
+### Things to remember
+- `az monitor app-insights query` returned nothing, while the same data was in the workspace. Use `az monitor log-analytics query` against `AppRequests` as the check.
+- The Azure Monitor distro samples at about 5 traces a second by default. Pace test traffic, or requests found can be lower than requests sent.
+- The smoke test needs `BASE_URL` and `API_KEY` set in the shell. Clear `API_KEY` afterwards.
+- Application Insights timestamps mark the start of a request and console lines mark the end, so match by status and duration, not by exact time.
+
