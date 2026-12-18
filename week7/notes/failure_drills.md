@@ -21,7 +21,7 @@ Application Insights: `appi-fde-week7`
   - `GET /health` → `503 Service Unavailable` (`{"status":"degraded","database":"down"}`)
   - `GET /records?limit=5` (with valid `X-API-Key`) → `500 Internal Server Error`
 - **Evidence (where I looked):**
-  - `az containerapp logs show --type console`: Caught `sqlalchemy.exc.OperationalError: (psycopg.OperationalError) connection failed: connection to server at "20.68.1.74", port 5432 failed: FATAL:  password authentication failed for user "app_user"`.
+  - `az containerapp logs show --type console`: Caught `sqlalchemy.exc.OperationalError: (psycopg.OperationalError) connection failed: connection to server at "<db-host>", port 5432 failed: FATAL:  password authentication failed for user "app_user"`.
   - Log Analytics (`ContainerAppConsoleLogs_CL` / `AppRequests`): Showed the same `OperationalError` line plus `GET /health` `503` (`2070 ms`) and `GET /records` `500` (`2063 ms`), compared to `82 ms` baseline.
   - Application Insights **Failures** view (portal): Overall 3 failed operations out of 5 requests (plus 2 `404` probes); top response codes `404` (2), `500` (2), `503` (2); `GET /health` (1 failed / 3 total), `GET /records` (1 failed / 1 total); top exception `OperationalError` (1).
   - `az containerapp revision list`: `ca-fde-week7--drilla` was `Active=True`, `Health=Healthy`, `Provisioning=Provisioned`, holding `100%` traffic.
@@ -41,10 +41,15 @@ Application Insights: `appi-fde-week7`
 - **Fix & restore verification:** Started `pg-fde-week7-srb` (`Ready`), verified `GET /health` returned `200 OK` (`{"status":"ok","database":"up"}`) at `2026-12-18T15:01:40Z` (`124.2s` elapsed).
 
 ## Drill C — Non-Existent Image Tag
-- **Symptom / update command output:** `az containerapp update` succeeded (`provisioningState: Succeeded`) with `latestReadyRevisionName: ca-fde-week7--drillafix` and `latestRevisionName: ca-fde-week7--drillc` (`15:04:13Z`).
+- **Runs:** first run on 2026-12-18 at 15:04Z (tag `does-not-exist`, revision `ca-fde-week7--drillc`). Redone as the timed drill (tag `missing-tag`, revision `ca-fde-week7--drilld`): 7.4 minutes in total, including a wait of about 2 minutes and the restore.
+- **Symptom:**
+  - `az containerapp update` succeeds, so the command gives no sign of a problem.
+  - `az containerapp revision show` for the new revision: `runningState=Activating`, `healthState=None`, `runningStateDetails=null`. The revision never becomes healthy.
+  - The live app keeps answering: `GET /health` returned `200 OK` (`{"status":"ok","database":"up"}`) the whole time, because traffic stays on the last good revision.
 - **Evidence (where I looked):**
-  - `az containerapp revision list`: `ca-fde-week7--drillc` showed `Active=True`, `Health=None`, `Provisioned`, `Traffic=100` (summary field), while `ca-fde-week7--drillafix` remained `Active=True`, `Health=Healthy`, `Provisioned`, `Traffic=0`.
-  - `az containerapp logs show --type system` & Log Analytics (`ContainerAppSystemLogs_CL`): Showed `RevisionCreation`, `AssigningReplica`, and then `Setting traffic weight of '100%' for revision 'ca-fde-week7--drillafix'` / `RollingRevisionCompleted`; no explicit image-pull error event appeared in the captured window.
-  - Traffic check: `GET /health` continued returning `200 OK` (`{"status":"ok","database":"up"}`) at `2026-12-18T15:04:37Z`.
-- **Root cause:** Requested image tag `acrfdew7srb.azurecr.io/fde-api:does-not-exist` does not exist, preventing `ca-fde-week7--drillc` from becoming healthy.
-- **Fix & restore verification:** Restored `acrfdew7srb.azurecr.io/fde-api:v5` via new revision `ca-fde-week7--m2good` and verified with `smoke_test.py`.
+  - `revision show` and `revision list` give only `Activating` / `Health=None`. They do not say why, so the cause is not there.
+  - Log Analytics `ContainerAppSystemLogs_CL`, filtered on the new revision, shows a repeating sequence: `PullingImage`, then `ImagePullFail` with `Image acrfdew7srb.azurecr.io/fde-api:missing-tag not found in registry ... MANIFEST_UNKNOWN: manifest tagged by "missing-tag" is not found`, then `ContainerTerminated` with reason `ImagePullFailure`. Retries came at 19:35:53, 19:36:03, 19:36:23, 19:37:03 and 19:38:23 UTC, with growing gaps.
+  - In the first run the system log showed only revision creation and traffic lines in the window I captured; the pull error appeared once I filtered on the failed revision's name.
+- **Root cause:** the requested tag does not exist in `acrfdew7srb.azurecr.io`, so the replica cannot start. This is not a permissions problem, because the error is `MANIFEST_UNKNOWN` (tag not found), not an authorization error.
+- **Fix & restore verification:** deployed `acrfdew7srb.azurecr.io/fde-api:v5` again with a new revision (`drilldfix` in the redo, `m2good` in the first run). `GET /health` returned `200 OK`, and `smoke_test.py` passed 8/8 after the first run.
+- **Lesson:** a bad tag is the safest failure here. The old revision keeps serving. The only way to see it is the system log, so look there after every deploy.

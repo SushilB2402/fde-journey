@@ -14,7 +14,7 @@ Application Insights: `appi-fde-week7`
 | :--- | :--- | :--- | :--- | :--- |
 | `GET /health` `503`, `GET /records` `500` (fast fail, ~2 s) | `psycopg.OperationalError`: `FATAL: password authentication failed for user "app_user"` | Wrong `db-password` secret or DB credential mismatch | `az containerapp logs show --type console` & App Insights **Failures** | Restore `db-password` secret, deploy new revision (`--revision-suffix`), verify `200 OK` |
 | `GET /health` `503` after ~130 s; `/records` stalls/times out | `duration_ms=130013.9`; no auth error | PostgreSQL Flexible Server stopped or unreachable | `az postgres flexible-server show --query state` | Start `pg-fde-week7-srb`, wait for `Ready`, re-check `/health` |
-| New revision `Health=None`, live app stays `200 OK` | `RevisionCreation` + `Setting traffic weight of '100%'` to prior revision | Missing/bad ACR image tag or registry pull failure | `az containerapp revision list` & `ContainerAppSystemLogs_CL` | Redeploy known-good tag (`acrfdew7srb.azurecr.io/fde-api:v5`) |
+| New revision `Health=None` or `Activating`, live app stays `200 OK` | `ContainerAppSystemLogs_CL`: `ImagePullFail` ... `MANIFEST_UNKNOWN`, then `ContainerTerminated` `ImagePullFailure`, repeating | Missing/bad ACR image tag (not a permissions error) | `az containerapp revision list`, then query `ContainerAppSystemLogs_CL` for the new revision name | Redeploy known-good tag (`acrfdew7srb.azurecr.io/fde-api:v5`) with a new `--revision-suffix` |
 | `GET /records` `401` | Rejected auth before DB query | Missing/wrong `X-API-Key` header or rotated `api-key` secret | Verify request header & Container App secret refs | Send valid key or update/reload `api-key` secret |
 | First request ~20 s, warm ~0.05 s | Cold-start latency on scale-to-zero (`minReplicas=0`) | Normal Container Apps consumption wake-up | Compare first call vs subsequent `/health` calls | Expected for dev/lab; raise `minReplicas` if SLA requires zero cold start |
 | Empty CLI App Insights query | `az monitor app-insights query` returns no rows | Ingestion lag or query-path mismatch | Query Log Analytics (`AppRequests`, `ContainerAppConsoleLogs_CL`) | Use workspace ID `83e48af1-cb25-44e6-8089-db98d5b7dab1` for CLI checks |
@@ -39,7 +39,8 @@ Application Insights: `appi-fde-week7`
 - **When it happens:** A deployment references a non-existent tag or fails image pull.
 - **Triage:**
   - Inspect `az containerapp revision list` for `Health=None` on the new revision and verify whether traffic remains on the last-known-good revision.
-  - Check `ContainerAppSystemLogs_CL` for revision and traffic events.
+  - Revision commands only show `Activating` / `Health=None`; the reason is in the system log. Run `az monitor log-analytics query --workspace 83e48af1-cb25-44e6-8089-db98d5b7dab1 --analytics-query "ContainerAppSystemLogs_CL | where RevisionName_s == '<new-revision>' | project TimeGenerated, Reason_s, Log_s | order by TimeGenerated desc | take 15" -o table` and look for `ImagePullFail` with `MANIFEST_UNKNOWN` (tag not found).
+  - Timed drill, 18 Dec: found and fixed in 7.4 minutes.
 - **Resolution:** Update the app back to `acrfdew7srb.azurecr.io/fde-api:v5` with a new `--revision-suffix`.
 
 ### 4. Authentication & API Key Failures (`401`)
@@ -53,21 +54,27 @@ Application Insights: `appi-fde-week7`
 
 ## End-to-End Verification Runbook
 
-Run from `week7\project2` in PowerShell (load `API_KEY` into session memory first; never print or commit secrets):
+Run from `week7\project2` in PowerShell. The key is loaded into the session without printing it, and cleared at the end. Never commit or paste it.
 
 ```powershell
 $RG = "rg-fde-week7"
 $APP = "ca-fde-week7"
-$BASE_URL = "[https://ca-fde-week7.gentlewater-6beeb1d2.uksouth.azurecontainerapps.io](https://ca-fde-week7.gentlewater-6beeb1d2.uksouth.azurecontainerapps.io)"
+$env:BASE_URL = "https://ca-fde-week7.gentlewater-6beeb1d2.uksouth.azurecontainerapps.io"
 
-# 1. Confirm active revision and 100% traffic on known-good image
-az containerapp revision list --name $APP --resource-group$RG --query "[].{Name:name, Active:properties.active, Health:properties.healthState, Provisioning:properties.provisioningState, Traffic:properties.trafficWeight, Image:properties.template.containers[0].image}" -o table
+# 1. Confirm the active revision, its health and 100% traffic on the known-good image
+az containerapp revision list --name $APP --resource-group $RG --query "[].{Name:name, Active:properties.active, Health:properties.healthState, Traffic:properties.trafficWeight, Image:properties.template.containers[0].image}" -o table
 
-# 2. Check /health endpoint
-curl.exe -i "$BASE_URL/health"
+# 2. Check /health (the first call after idle can take about 20 s)
+curl.exe -i --max-time 60 "$env:BASE_URL/health"
 
-# 3. Run smoke test suite (expects 8/8 checks to pass)
+# 3. Load the API key without printing it
+$env:API_KEY = az containerapp secret show --name $APP --resource-group $RG --secret-name api-key --query value -o tsv
+
+# 4. Run the smoke test (expects 8/8 checks to pass)
 python scripts/smoke_test.py
 
-# 4. Clear sensitive session variables
-Remove-Item Env:API_KEY -ErrorAction SilentlyContinue
+# 5. Clear the session variables
+Remove-Item Env:API_KEY, Env:BASE_URL -ErrorAction SilentlyContinue
+```
+
+Change workflow: every change, even notes, goes through a branch and a pull request, because `main` is protected and requires the `test` and `build-image` checks.
