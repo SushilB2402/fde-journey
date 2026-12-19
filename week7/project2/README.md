@@ -175,6 +175,6 @@ The app scales to zero replicas when idle, to keep costs down. The first request
 
 The Azure deployment was deleted on 18 Dec 2026, when Week 7 was finished, to stop all charges. The resource group `rg-fde-week7` (container registry, Container Apps environment and app, Postgres flexible server, Log Analytics workspace and Application Insights) was removed, so the Deployed URL above no longer responds.
 
-What is kept: the code, the CI workflow, and the notes in `week7/notes` (deployment steps, cost and security decisions, failure drills and the troubleshooting guide).
+What is kept: the code, the CI workflow, and the notes in `week7/notes` (deployment steps, cost and security decisions, and failure drills), and the troubleshooting guide in `week7/project2/docs`.
 
 To deploy again, follow `week7/notes/azure_notes.md` from the container registry step: push the image, create the database and seed it with `load.py` and `load_quality.py`, set the secrets as app secrets, then run `scripts/smoke_test.py` against the new URL.
