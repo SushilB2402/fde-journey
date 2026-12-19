@@ -21,3 +21,12 @@
 - **Scheduled Review / Cleanup Date:** **Sunday, 20 Dec 2026** (evening reminder set on calendar).
 - **Decision:** Delete `rg-fde-week7` on **Sunday, 20 Dec 2026** using `az group delete --name rg-fde-week7 --yes --no-wait` unless keeping active work inside the £25.00 monthly budget.
 - **Stop vs. Delete Rule:** Running `az postgres flexible-server stop` pauses compute, **but provisioned storage and backups still bill while stopped**, and Azure automatically restarts a stopped server after **7 days**—so delete `rg-fde-week7` rather than relying on `stop` for multi-day idle periods.
+
+## Actual cost (checked 18 Dec 2026, 23:22)
+
+- Source: Azure portal, Cost Management overview for the billing account.
+- Billing period 01/12/2026 to 31/12/2026, pre-tax total so far: GBP 0.35. Amount due: GBP 0.00, "No payment needed".
+- By product this month: Container Registry (Basic) GBP 0.35; two Azure Database for PostgreSQL lines at GBP 0.00 each. Container Apps and Log Analytics were not listed as charged.
+- Billing data lags by 24 to 48 hours, so the last day or two are not fully included. The final figure will be a little higher.
+- The pre-deployment estimate of GBP 17.50 to 28.50 a month assumed the stack ran all month. This stack ran for about 3 days, with scale to zero on the app and the daily log cap at 0.1 GB, and was then deleted.
+- Not yet checked: whether the Cost analysis view can group by the `project` tag. Cost history stays after the resource group is deleted, so this can be checked later.
