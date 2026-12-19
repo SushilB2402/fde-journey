@@ -1,0 +1,14 @@
+.env
+.venv/
+data/docs/
+chroma_db/
+secrets.toml
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.venv*/
+data/docs/
+chroma_db/
+.streamlit/secrets.toml
+__pycache__/
