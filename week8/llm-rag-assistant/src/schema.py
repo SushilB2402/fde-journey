@@ -9,7 +9,7 @@ from datetime import date
 
 class EmailFields(BaseModel):
     sender_name: str | None = Field(default=None, description="Name of the email sender")
-    people: list[str] = Field(default_factory=list, description="People mentioned in the email")
+    people: list[str] = Field(default_factory=list, description="People mentioned in the email other than the sender")
     date: str | None = Field(default=None, description="ISO date YYYY-MM-DD or null")
     amount: float | None = Field(default=None, description="Numeric amount or null")
     currency: str | None = Field(default=None, description="3-letter ISO currency code or null")
