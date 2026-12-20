@@ -1,0 +1,21 @@
+file,expected_date,expected_amount,expected_currency,note
+email_01.txt,2026-03-15,480.00,GBP,clear
+email_02.txt,2026-06-12,1150.50,EUR,clear
+email_03.txt,2026-02-09,7500.00,USD,clear
+email_04.txt,2026-01-22,89.99,USD,clear
+email_05.txt,2026-05-31,2400.00,EUR,clear
+email_06.txt,2026-04-08,34.20,GBP,clear
+email_07.txt,2026-07-01,12750.00,GBP,clear
+email_08.txt,2026-03-03,,,no amount
+email_09.txt,2026-09-17,,,no amount
+email_10.txt,2026-02-28,560.00,USD,clear
+email_11.txt,2026-08-01,19.00,EUR,clear
+email_12.txt,2026-11-05,75.00,GBP,clear
+email_13.txt,,300.00,GBP,ambiguous date expect null
+email_14.txt,,,,ambiguous date expect null
+email_15.txt,,1000.00,USD,ambiguous date expect null
+email_16.txt,2026-10-20,1200.00,GBP,amount in words
+email_17.txt,2026-12-01,,,amount missing
+email_18.txt,2026-04-30,2100.00,GBP,two dates expect due date
+email_19.txt,2026-05-21,650.00,EUR,two dates expect new date
+email_20.txt,2026-06-30,1250.00,EUR,european number format
