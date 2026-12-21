@@ -25,3 +25,31 @@
   - q09: all best distances above 0.62; vocabulary mismatch (share logic versus dependencies).
 - Distances: phrase hits had best distances 0.25 to 0.48; misses 0.36 to 0.63. The ranges overlap, so a distance threshold alone will not separate answerable from unanswerable questions (to test in R2 with real unanswerable questions).
 - E4 plan: compare 400, 800 and 1600 characters on phrase@3 and page@3. Candidates afterwards, one at a time: exclude release-notes.md, merge short chunks into their neighbour, add the heading to the chunk text.
+
+
+## E4: chunk size and release-notes experiment (Mon 21 Dec)
+
+Same 15 questions, k=3, same embedding model (all-MiniLM-L6-v2). Only the index changed, one thing at a time.
+
+| Collection | Chunk size | Chunks | page@1 | page@3 | phrase@1 | phrase@3 |
+|---|---|---|---|---|---|---|
+| docs_400 | 400 | 5,256 | 10/15 | 13/15 | 1/15 | 2/15 |
+| docs_800 (baseline) | 800 | 3,085 | 11/15 | 12/15 | 3/15 | 5/15 |
+| docs_1600 | 1600 | 2,332 | 10/15 | 11/15 | 3/15 | 3/15 |
+| docs_800_norelease | 800, release-notes.md excluded | 1,627 | 11/15 | 13/15 | 3/15 | 6/15 |
+
+### What I saw
+- 400 finds the right page slightly more often (page@3 13/15) but returns heading-led chunks with too little body, so phrase@3 drops to 2/15.
+- 1600 is worse on page hits. MiniLM only embeds about the first 256 tokens (about 1000 characters), so the back of a 1600-character chunk does not affect retrieval.
+- release-notes.md was 1,458 of 3,085 chunks (47%) and showed up as noise in q01, q03, q05. Excluding it gave the best result and halved the index. The gain is one question in 15, so it is modest, but the reason is sound.
+- Several phrase misses are on the right page (q01, q10, q12, q13, q15). The phrase check is probably too strict there, so phrase@3 understates real quality.
+- Real misses are vocabulary mismatch: q06 (lifespan) and q09 (dependencies) never return the expected page.
+
+### Decision
+Use docs_800_norelease: chunk size 800, overlap 100, release-notes.md excluded.
+
+### Not tried yet
+- Merging very short chunks (heading plus one line).
+- Putting the heading text inside the chunk text (--heading-in-text).
+- Distance threshold: phrase hits sit at 0.25 to 0.52 and misses overlap, so a threshold alone will not separate them. Test in R2.
+

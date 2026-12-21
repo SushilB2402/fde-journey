@@ -1,0 +1,16 @@
+id,difficulty,page_rank,phrase_rank,top1_distance,top_sources
+q01,easy,1,,0.3967,tutorial/handling-errors.md | tutorial/handling-errors.md | tutorial/handling-errors.md
+q02,easy,1,1,0.2502,tutorial/background-tasks.md | reference/background.md | tutorial/background-tasks.md
+q03,easy,,,0.5168,advanced/testing-websockets.md | release-notes.md | release-notes.md
+q04,easy,3,,0.3545,tutorial/query-params-str-validations.md | tutorial/query-params-str-validations.md | tutorial/query-params.md
+q05,easy,1,,0.3531,tutorial/request-files.md | release-notes.md | tutorial/request-files.md
+q06,paraphrase,,,0.4232,deployment/concepts.md | deployment/concepts.md | deployment/docker.md
+q07,paraphrase,1,1,0.4817,advanced/settings.md | environment-variables.md | advanced/settings.md
+q08,paraphrase,,,0.5680,tutorial/security/simple-oauth2.md | tutorial/sql-databases.md | tutorial/security/oauth2-jwt.md
+q09,paraphrase,,,0.6454,tutorial/bigger-applications.md | tutorial/header-param-models.md | tutorial/cookie-param-models.md
+q10,paraphrase,1,,0.3799,tutorial/response-status-code.md | advanced/response-change-status-code.md | advanced/additional-status-codes.md
+q11,hard,1,,0.4614,async.md | async.md | async.md
+q12,hard,1,,0.3998,advanced/behind-a-proxy.md | advanced/behind-a-proxy.md | advanced/sub-applications.md
+q13,hard,1,,0.4743,deployment/docker.md | deployment/docker.md | deployment/docker.md
+q14,hard,1,1,0.4734,tutorial/security/first-steps.md | tutorial/security/oauth2-jwt.md | tutorial/security/oauth2-jwt.md
+q15,hard,1,,0.4848,deployment/server-workers.md | deployment/concepts.md | deployment/server-workers.md
