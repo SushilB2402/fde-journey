@@ -1,0 +1,16 @@
+id,difficulty,question,expected_source,expected_phrase
+q01,easy,How do I raise an HTTPException with a custom status code and message?,tutorial/handling-errors.md,when the client requests an item by an ID that doesn't exist
+q02,easy,How do I use BackgroundTasks to run something after returning a response?,tutorial/background-tasks.md,background tasks to be run
+q03,easy,How do I write unit tests with TestClient?,tutorial/testing.md,first install
+q04,easy,How do I declare an optional query parameter with a default value?,tutorial/query-params.md,they can be optional and can have default values
+q05,easy,How do I upload a file using UploadFile?,tutorial/request-files.md,Define a file parameter with a type of
+q06,paraphrase,How can I run code once when my app starts and clean up when it stops?,advanced/lifespan.md,once at startup
+q07,paraphrase,Where should I keep configuration values like database URLs so they come from the environment?,advanced/settings.md,a value that lives outside of the Python code
+q08,paraphrase,How do I stop a password field from appearing in the data my endpoint sends back?,tutorial/response-model.md|tutorial/extra-models.md,should not have a password
+q09,paraphrase,How do I share the same logic across several endpoints without copying it?,tutorial/dependencies/index.md,Have shared logic
+q10,paraphrase,How do I change the HTTP status code returned by a successful creation endpoint?,tutorial/response-status-code.md,declare the HTTP status code used for the response
+q11,hard,Is it fine to use async def when my endpoint waits on a database?,async.md,communicates with something
+q12,hard,My app sits behind a reverse proxy that adds a path prefix. How do I make the docs still work?,advanced/behind-a-proxy.md,is used to handle these specific cases
+q13,hard,How do I package my app in a container image?,deployment/docker.md,FROM python
+q14,hard,How do I let users log in and send a token with later requests?,tutorial/security/first-steps.md|tutorial/security/simple-oauth2.md|tutorial/security/oauth2-jwt.md,is just a string with some content that we can use later to verify this user
+q15,hard,How do I use every CPU core of my server?,deployment/server-workers.md,You can start multiple workers with the
