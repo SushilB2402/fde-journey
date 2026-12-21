@@ -58,3 +58,25 @@ Decision: TOP_K = 5. It recovered q12 and found the header for q14, with about 2
 - Inline the docs_src code into the chunks that reference it. Strongest evidence so far.
 - Merge very short chunks.
 
+
+
+# Refusals and the distance threshold (R2, Mon 21 Dec)
+
+12 questions in eval/refusal_questions.csv: 6 answerable, 3 off-topic, 3 plausible but absent (rate limiting, Redis caching, Stripe). Redis appears in the docs only in passing (websockets, docker, background-tasks), never explained as caching, so u5 is the hardest case.
+
+Best distance per group (cosine, lower is closer):
+
+| Group | Range |
+|---|---|
+| Answerable | 0.187 to 0.396 |
+| Plausible but absent | 0.500 to 0.566 |
+| Off-topic | 0.788 to 0.834 |
+
+On these 12 a threshold anywhere between 0.396 and 0.500 separates answerable from unanswerable. I did not choose it. Answerable questions from the earlier checks were answered correctly at best distances up to 0.485 (q07 0.475, q13 0.474, q15 0.485), so a threshold near 0.45 would refuse real questions. Plausible-absent and hard answerable questions overlap between about 0.45 and 0.55.
+
+Decision: keep MAX_DISTANCE = 0.6. The guard catches off-topic questions for free (no API call). The prompt rule catches the near-misses.
+
+Result at 0.6: 6/6 answerable answered with a valid source, 6/6 unanswerable declined (3 by the distance guard, 3 by the model), no warnings.
+
+Limits: 12 questions is small, three plausible-absent questions is the minimum, and the answerable questions were direct topics. The 8.4 evaluation uses fresh questions and tests this properly.
+

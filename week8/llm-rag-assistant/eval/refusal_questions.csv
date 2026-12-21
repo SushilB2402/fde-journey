@@ -1,0 +1,13 @@
+id,kind,question,expected_source
+a1,answerable,How do I enable CORS so a browser frontend on another origin can call my API?,tutorial/cors.md
+a2,answerable,How do I read a JSON request body using a Pydantic model?,tutorial/body.md
+a3,answerable,How do I serve static files such as images or CSS?,tutorial/static-files.md
+a4,answerable,How do I set a custom response header?,advanced/response-headers.md
+a5,answerable,How do I receive form fields instead of JSON?,tutorial/request-forms.md
+a6,answerable,How do I use Depends to inject a dependency into a path operation function?,tutorial/dependencies/index.md
+u1,off_topic,What is the capital of France?,
+u2,off_topic,What is a good recipe for sourdough bread?,
+u3,off_topic,Who won the football World Cup in 2022?,
+u4,plausible_absent,How do I add rate limiting so each user can only call an endpoint 10 times a minute?,
+u5,plausible_absent,How do I cache endpoint responses in Redis?,
+u6,plausible_absent,How do I take payments with Stripe in my FastAPI app?,
