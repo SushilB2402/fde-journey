@@ -6,8 +6,11 @@ Claude only writes the answer text and marks claims with block numbers like [1].
 The source list is built here from chunk metadata, so Claude cannot invent a source.
 """
 import argparse
+import os
 import re
+import sys
 
+import anthropic
 from anthropic import Anthropic
 
 from config import MAX_DISTANCE, MAX_TOKENS, MODEL_ANSWER, REFUSAL, TOP_K
@@ -20,6 +23,37 @@ Rules:
 - Cite each claim with the block number in square brackets, like [1] or [2][3].
 - If the context does not contain the answer, reply with exactly this sentence and nothing else: {REFUSAL}
 - Be concise. Include a short code example only if the context contains one."""
+
+
+class AnswerError(Exception):
+    """A problem the user can act on. The message is safe to show: it never contains the API key."""
+
+
+def make_client():
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        raise AnswerError(
+            "ANTHROPIC_API_KEY is not set. Create your own key in the Anthropic Console, set it as "
+            "an environment variable, and start a new terminal. See the README."
+        )
+    return Anthropic()  # reads the key from the environment
+
+
+def call_claude(client, context, question):
+    try:
+        return client.messages.create(
+            model=MODEL_ANSWER,
+            max_tokens=MAX_TOKENS,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"}],
+        )
+    except anthropic.AuthenticationError as exc:
+        raise AnswerError("The API key was rejected. Check ANTHROPIC_API_KEY.") from exc
+    except anthropic.RateLimitError as exc:
+        raise AnswerError("Rate limit reached. Wait a minute and try again.") from exc
+    except anthropic.APIConnectionError as exc:
+        raise AnswerError("Could not reach the Anthropic API. Check your internet connection.") from exc
+    except anthropic.APIStatusError as exc:
+        raise AnswerError(f"The Anthropic API returned an error (status {exc.status_code}). Try again later.") from exc
 
 
 def clean_heading(heading):
@@ -50,24 +84,22 @@ def refusal_result(question, reason, hits, usage=None, chunks=None):
 
 
 def answer_question(question, k=TOP_K, max_distance=MAX_DISTANCE, client=None):
-    hits = search(question, k=k)
+    if not question or not question.strip():
+        raise AnswerError("Type a question first.")
+    try:
+        hits = search(question, k=k)
+    except Exception as exc:
+        raise AnswerError(
+            f"Could not search the document index ({type(exc).__name__}). "
+            "Check that the index was built: see the README."
+        ) from exc
     kept = [h for h in hits if h["distance"] <= max_distance]
     if not kept:
         # Nothing close enough: refuse without spending an API call.
         return refusal_result(question, "no chunk within max_distance", hits)
 
-    client = client or Anthropic()  # reads ANTHROPIC_API_KEY from the environment
-    resp = client.messages.create(
-        model=MODEL_ANSWER,
-        max_tokens=MAX_TOKENS,
-        system=SYSTEM_PROMPT,
-        messages=[
-            {
-                "role": "user",
-                "content": f"Context:\n{build_context(kept)}\n\nQuestion: {question}",
-            }
-        ],
-    )
+    client = client or make_client()
+    resp = call_claude(client, build_context(kept), question)
     text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
     usage = {
         "input_tokens": resp.usage.input_tokens,
@@ -143,4 +175,8 @@ if __name__ == "__main__":
     parser.add_argument("--k", type=int, default=TOP_K)
     parser.add_argument("--max-distance", type=float, default=MAX_DISTANCE)
     args = parser.parse_args()
-    print(format_result(answer_question(" ".join(args.question), k=args.k, max_distance=args.max_distance)))
+    try:
+        print(format_result(answer_question(" ".join(args.question), k=args.k, max_distance=args.max_distance)))
+    except AnswerError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)

@@ -7,7 +7,7 @@ import os
 
 import streamlit as st
 
-from answer import answer_question
+from answer import AnswerError, answer_question
 from config import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
@@ -60,7 +60,11 @@ if submitted:
         st.warning("Type a question first.")
     else:
         with st.spinner("Searching the docs and writing an answer..."):
-            st.session_state["result"] = answer_question(question.strip(), k=k)
+            try:
+                st.session_state["result"] = answer_question(question.strip(), k=k)
+            except AnswerError as exc:
+                st.session_state.pop("result", None)
+                st.error(str(exc))
 
 # The result lives in session_state so toggling the debug switch does not call the model again.
 result = st.session_state.get("result")
