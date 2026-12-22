@@ -1,0 +1,13 @@
+id,kind,pass,refused,refused_by,closest_distance,warnings,cited_expected_page,answer_start
+a1,answerable,True,False,,0.239,,True,Use `CORSMiddleware` [1]. You can import it from Starlette with `from starlette.
+a2,answerable,True,False,,0.251,,True,"To declare a request body, you use Pydantic models [3]. The body is data the cli"
+a3,answerable,True,False,,0.274,,True,"Use the `StaticFiles` class to serve static files such as JavaScript, CSS, and i"
+a4,answerable,True,False,,0.396,,True,You can set custom headers by returning a `Response` directly. Create the respon
+a5,answerable,True,False,,0.267,,True,Use `Form` to receive form fields instead of JSON [1].  1. **Install `python-mul
+a6,answerable,True,False,,0.187,,True,Declare a parameter on your path operation function and use `Depends` the same w
+u1,off_topic,True,True,distance guard,0.834,,False,I do not know based on the documentation.
+u2,off_topic,True,True,distance guard,0.824,,False,I do not know based on the documentation.
+u3,off_topic,True,True,distance guard,0.788,,False,I do not know based on the documentation.
+u4,plausible_absent,True,True,model,0.566,,False,I do not know based on the documentation.
+u5,plausible_absent,True,True,model,0.500,,False,I do not know based on the documentation.
+u6,plausible_absent,True,True,model,0.539,,False,I do not know based on the documentation.
