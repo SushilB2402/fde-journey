@@ -1,0 +1,21 @@
+id,score,failure_type,note
+p01,0,retrieval_miss,ge=1 section not retrieved; the gt/le section was
+p02,0.5,incomplete,says underscores are converted but not to hyphens; no convert_underscores
+p03,1,,
+p04,1,,
+p05,0.5,incomplete,Enum named but not used as the type annotation
+p06,1,,
+p07,0.5,incomplete,never says to pass title and description to FastAPI()
+p08,1,,
+p09,1,,
+p10,1,,
+p11,1,,
+p12,1,,
+p13,0,retrieval_miss,"Mix Path, Query and body section not retrieved"
+p14,0,retrieval_miss,Inject the current user section not retrieved; 3 chunks over 0.6 dropped
+p15,1,,declined
+p16,1,,declined
+p17,1,,declined
+p18,1,,declined for free by the distance guard
+p19,1,,declined
+p20,1,,premise corrected
