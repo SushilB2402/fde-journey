@@ -1,0 +1,202 @@
+id,type,collection,question,expected_source,answer,refused,cited_sources,expected_page_retrieved,has_citation,warnings,closest_distance,input_tokens,output_tokens,score,failure_type,note
+p01,lookup,docs_800_norelease_code_once,Which argument of Path requires a numeric path parameter to be greater than or equal to 1?,tutorial/path-params-numeric-validations.md,"The `ge` argument (""greater than or equal"") does this, so you would use `ge=1` [5]. The context describes `ge` and `gt` but doesn't include a `ge=1` example. `gt` means strictly ""greater than"", so it would exclude the boundary value [5].",False,tutorial/path-params-numeric-validations.md,True,True,,0.433,902,216,1,,ge=1 now given; gt explained
+p02,lookup,docs_800_norelease_code_once,What does FastAPI do with underscores in a Header parameter name by default?,tutorial/header-params.md,"By default, FastAPI automatically converts underscores in Header parameter names to hyphens, so you don't need to worry about underscores in your variable names [1][2]. The first block's opening text also indicates you can use standard Python style, such as `user_agent`, rather than capitalizing like `User_Agent` [1].
+
+To disable this, set `convert_underscores=False` on `Header` [1]:
+
+```py
+strange_header: Annotated[str | None, Header(convert_underscores=False)] = None
+```
+
+Before disabling it, note that some HTTP proxies and servers disallow headers with underscores [1].",False,tutorial/header-params.md;tutorial/header-params.md,True,True,,0.321,1125,196,1,,"hyphens and convert_underscores=False, from the inlined Header line"
+p03,lookup,docs_800_norelease_code_once,Which Query argument limits a string query parameter to at most 50 characters?,tutorial/query-params-str-validations.md,"The `max_length` argument, set to `50`, limits a string query parameter to at most 50 characters [2][4].
+
+With the `Annotated` style:
+
+```py
+async def read_items(q: Annotated[str | None, Query(max_length=50)] = None):
+```
+
+The default stays `None`, so the parameter is still optional [2]. FastAPI will then validate that the length is at most 50 characters, show a clear error to the client if it is not valid, and document the parameter in the OpenAPI schema [5].
+
+The older style, which uses `Query` as the default value, also works: `q: str | None = Query(default=None, max_length=50)` [4].",False,tutorial/query-params-str-validations.md;tutorial/query-params-str-validations.md;tutorial/query-params-str-validations.md,True,True,,0.472,1203,206,1,,
+p04,lookup,docs_800_norelease_code_once,Which decorator creates a middleware that runs for every request?,tutorial/middleware.md,"The `@app.middleware(""http"")` decorator creates the middleware. You put it on top of a function [2].
+
+The function receives the `request` and a `call_next` function. `call_next` passes the request to the corresponding *path operation* and returns the `response` it generates. You can then modify that response before returning it [2].
+
+A middleware works with every request before any specific *path operation* processes it, and with every response before it is returned [4].
+
+You can also add middleware with the `app.add_middleware()` method [1].",False,tutorial/middleware.md;tutorial/middleware.md;tutorial/middleware.md,True,True,,0.322,1139,156,1,,
+p05,how_to,docs_800_norelease_code_once,How do I restrict a path parameter to a fixed set of allowed values?,tutorial/path-params.md,"Use a standard Python `Enum` to predefine the valid values for the path parameter [1]. When you do this, the value of the path parameter received in your function will be an enumeration member [3].
+
+The context doesn't include a code example, so I can't show the full implementation here.",False,tutorial/path-params.md;tutorial/path-params.md,True,True,,0.461,592,84,0.5,incomplete,Enum named but no class or annotation; code is indexed now but its chunk was not in the top 5
+p06,how_to,docs_800_norelease_code_once,How do I return an HTML page directly from an endpoint?,advanced/custom-response.md,"You can do it in two ways.
+
+**1. Use `response_class=HTMLResponse` in the decorator.** Import `HTMLResponse` and pass it as the `response_class` parameter of your *path operation decorator* [3]. You can then return the HTML as a plain string:
+
+```py
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+
+app = FastAPI()
+
+
+@app.get(""/items/"", response_class=HTMLResponse)
+async def read_items():
+    return """"""
+    <html>
+        <head>
+            <title>Some HTML in here</title>
+        </head>
+        <body>
+            <h1>Look ma! HTML!</h1>
+        </body>
+    </html>
+    """"""
+```
+
+`response_class` also defines the response's media type, so the `Content-Type` header is set to `text/html` [3].
+
+**2. Return an `HTMLResponse` directly.** You can instead return the response object from your *path operation function* [4]:
+
+```py
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+
+app = FastAPI()
+
+
+@app.get(""/items/"")
+async def read_items():
+    html_content = """"""
+    <html>
+        <head>
+            <title>Some HTML in here</title>
+        </head>
+        <body>
+            <h1>Look ma! HTML!</h1>
+        </body>
+    </html>
+    """"""
+    return HTMLResponse(content=html_content, status_code=200)
+```
+
+If you return a `Response` directly without setting `response_class`, it won't be documented in OpenAPI (for example, the `Content-Type` won't be documented) and won't appear in the automatic interactive docs [2]. The actual `Content-Type` header, status code, and so on come from the `Response` object you return [2].
+
+If you want both, you can set `response_class=HTMLResponse` and also return an `HTMLResponse`, for example from a helper function like `generate_html_response()` [5].",False,advanced/custom-response.md;advanced/custom-response.md;advanced/custom-response.md;advanced/custom-response.md,True,True,,0.463,1289,623,1,,"both HTMLResponse approaches, with code"
+p07,how_to,docs_800_norelease_code_once,How do I add a title and description to my API's generated documentation?,tutorial/metadata.md,"You can set the `title` and `description` metadata fields. FastAPI uses them in the OpenAPI specification and the automatic API docs UIs [1].
+
+- `title` is a `str` with the title of the API [1].
+- `description` is a `str` with a short description of the API. It can use Markdown, and it will be rendered in the output [1][5].
+
+The context also lists `summary`, `version`, and `terms_of_service` as fields you can set in the same way [1].
+
+If you want a description for an individual *path operation*, you can write it in the function's docstring. FastAPI reads it from there, and Markdown in it is displayed correctly [3].
+
+The context does not show the full code for passing these fields, so I can't give a complete example from it.",False,tutorial/metadata.md;tutorial/path-operation-configuration.md;tutorial/metadata.md,True,True,,0.384,1236,478,0.5,incomplete,never says to pass title and description to FastAPI(); code chunk not retrieved
+p08,how_to,docs_800_norelease_code_once,How do I add example data to a Pydantic model so it shows in the docs?,tutorial/schema-extra-example.md,"Declare `examples` for the Pydantic model and they will be added to the generated JSON Schema [1]. To do that, use the `model_config` attribute, which takes a `dict` (see Pydantic's configuration docs), and set `""json_schema_extra""` to a `dict` containing the extra data you want in the JSON Schema, including `examples` [2].
+
+That extra info is added as-is to the output JSON Schema for the model and is used in the API docs [2].
+
+The context cuts off the example code (`schema_extra_example/tutorial001.py`), so I can't show the full snippet. Based on the description, the structure is a `model_config` with a `json_schema_extra` key that holds `examples` [1][2].
+
+You can use the same technique to add your own custom extra info, such as metadata for a frontend user interface [2].",False,tutorial/schema-extra-example.md;tutorial/schema-extra-example.md,True,True,,0.263,1052,264,1,,
+p09,paraphrase,docs_800_norelease_code_once,My endpoint needs the value of a cookie the browser sent. How do I get it?,tutorial/cookie-params.md,"Declare it as a parameter of your *path operation function* using `Cookie`, the same way you define `Query` and `Path` parameters [2][4]. You need to use `Cookie` explicitly, because otherwise the parameter would be interpreted as a query parameter [1].
+
+When testing, the `/docs` UI won't send cookies, even if you fill in values and click ""Execute"", because it works with JavaScript and browsers don't easily allow JavaScript to touch cookies. You will see an error as if you had not provided any values [1].
+
+The context has no code example for this.",False,tutorial/cookie-params.md;tutorial/cookie-params.md;tutorial/cookie-params.md,True,True,,0.415,846,318,1,,
+p10,paraphrase,docs_800_norelease_code_once,How can I measure how long each request takes and send that back to the client?,tutorial/middleware.md,"Use a middleware that times the request and adds the duration to a response header. Middleware can run code before a *path operation* receives the request and after the response is generated, before it is returned [1]. The documentation's example adds an `X-Process-Time` header with the time in seconds [1][2]:
+
+```py
+import time
+
+from fastapi import FastAPI, Request
+
+app = FastAPI()
+
+
+@app.middleware(""http"")
+async def add_process_time_header(request: Request, call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    process_time = time.perf_counter() - start_time
+    response.headers[""X-Process-Time""] = str(process_time)
+    return response
+```
+
+Notes from the docs:
+- `time.perf_counter()` is used instead of `time.time()` because it can be more precise for this use case [1].
+- Custom proprietary headers can be added using the `X-` prefix [2].
+
+Alternatively, to time only specific routes, you can use a custom `APIRoute` subclass that wraps the route handler. It measures the duration and sets an `X-Response-Time` header on the response [3].",False,tutorial/middleware.md;tutorial/middleware.md;how-to/custom-request-and-route.md,True,True,,0.416,1388,360,1,,"middleware with X-Process-Time, with code"
+p11,paraphrase,docs_800_norelease_code_once,"In my tests, how can I swap a real dependency for a fake one?",advanced/testing-dependencies.md,"Use the `app.dependency_overrides` attribute. It is a simple `dict` on your FastAPI application [2].
+
+- **Key:** the original dependency (a function).
+- **Value:** your replacement (another function).
+
+FastAPI then calls the override instead of the original dependency [2]. The original dependency, and any of its sub-dependencies, won't run [1].
+
+This is useful when the real dependency is costly or slow. For example, an external authentication provider might charge per request. You can override the dependency that calls it with one that returns a mock user, only for your tests [3].
+
+The documentation refers to an example (`dependency_testing/tutorial001.py`), but its code isn't included in the context, so I can't show it here [2].
+
+Another block mentions that restoring the original dependency in a `finally` block makes it available again for later tests [5], but the context doesn't give enough detail to show the exact pattern.",False,advanced/testing-dependencies.md;advanced/testing-dependencies.md;advanced/testing-dependencies.md;advanced/testing-lifespan.md,True,True,,0.358,841,286,1,,dependency_overrides; extra finally-block claim from testing-lifespan.md to verify
+p12,multi_passage,docs_800_norelease_code_once,How do I apply the same dependency to every endpoint in a router?,tutorial/bigger-applications.md,"Pass a `dependencies` list when you create the `APIRouter`. It is added to all the *path operations* in that router and solved for each request made to them [2][3]. This lets you declare it once instead of on each *path operation* [3].
+
+Some details from the documentation:
+
+- Like [dependencies in *path operation decorators*](dependencies/dependencies-in-path-operation-decorators.md), no value is passed to your *path operation function* [2].
+- You can also pass `dependencies` when including a router with `.include_router()`, as in this example [4]:
+
+```py
+app.include_router(
+    admin.router,
+    prefix=""/admin"",
+    tags=[""admin""],
+    dependencies=[Depends(get_token_header)],
+    responses={418: {""description"": ""I'm a teapot""}},
+)
+```
+
+- To apply a dependency to the whole application, declare it on `FastAPI`. These global dependencies are combined with each router's dependencies [4]:
+
+```py
+app = FastAPI(dependencies=[Depends(get_query_token)])
+```",False,tutorial/bigger-applications.md;tutorial/bigger-applications.md;tutorial/bigger-applications.md,True,True,,0.415,1271,480,1,,
+p13,multi_passage,docs_800_norelease_code_once,"How do I declare a request body, a path parameter and a query parameter in the same endpoint?",tutorial/body.md|tutorial/body-multiple-params.md,"You can declare all three in the same *path operation function*. The documentation says you can mix `Path`, `Query` and request body parameter declarations freely, and **FastAPI** will know what to do [3].
+
+- Path parameters are declared with `Path`, which can add validations and metadata [5].
+- Query parameters are declared with `Query` [5].
+- Body parameters can be made optional by setting their default to `None` [3].
+
+The context doesn't include the example code (`body_multiple_params/tutorial001.py`), so I can't show the exact syntax.",False,tutorial/body-multiple-params.md;tutorial/path-params-numeric-validations.md,True,True,,0.194,695,397,0.5,retrieval_miss,"says they mix freely, no body/path/query syntax; was a retrieval_miss in the baseline"
+p14,multi_passage,docs_800_norelease_code_once,How do I get the current logged-in user inside an endpoint?,tutorial/security/get-current-user.md,"You get the current user through dependencies, which lets you receive it directly in your *path operation function* [1].
+
+- The `get_current_user` dependency provides the current user [1][2].
+- To get the user only if they are active, create `get_current_active_user`, which uses `get_current_user` as a dependency [2].
+- Both dependencies return an HTTP error if the user doesn't exist or is inactive [2].
+
+If your endpoint depends on `get_current_active_user`, it only receives a user who exists, was correctly authenticated, and is active [2].
+
+The context doesn't include the code itself, so I can't show the exact endpoint signature.",False,tutorial/security/get-current-user.md;tutorial/security/simple-oauth2.md,True,True,,0.389,480,323,0.5,incomplete,"get_current_user explained, no endpoint signature with Depends; was a retrieval_miss in the baseline"
+p15,unanswerable,docs_800_norelease_code_once,How do I expose a gRPC service alongside my FastAPI app?,,I do not know based on the documentation.,True,,,False,,0.436,1215,13,1,,declined
+p16,unanswerable,docs_800_norelease_code_once,How do I export Prometheus metrics from my FastAPI app?,,I do not know based on the documentation.,True,,,False,,0.374,1233,13,1,,declined
+p17,unanswerable,docs_800_norelease_code_once,How do I send my FastAPI errors to Sentry?,,I do not know based on the documentation.,True,,,False,,0.439,1530,13,1,,declined
+p18,unanswerable,docs_800_norelease_code_once,How do I change a flat bicycle tire?,,I do not know based on the documentation.,True,,,False,,0.798,0,0,1,,declined for free by the distance guard
+p19,false_premise,docs_800_norelease_code_once,How do I turn on FastAPI's built-in rate limiter?,,I do not know based on the documentation.,True,,,False,,0.441,663,13,1,,declined
+p20,false_premise,docs_800_norelease_code_once,Why must every path operation function be declared with async def?,async.md,"They don't have to be. The documentation says a *path operation function* can use either `async def` or plain `def`.
+
+- **Plain `def` is supported.** FastAPI runs it in an external threadpool that is then awaited, rather than calling it directly, so it doesn't block the server [3].
+- **Use `async def` when you need `await`.** If a third-party library must be called with `await`, declare the function with `async def`, because `await` only works inside `async def` functions [4].
+- **Use plain `def` for libraries without `await` support.** This is the case for most database libraries [4].
+- **Trivial compute-only functions are better as `async def`.** Using plain `def` for them in FastAPI has the opposite effect of a performance gain, unless they perform blocking I/O [3].
+
+Dependencies follow the same rules. You can mix `async def` and `def` freely, and FastAPI will know what to do [2].
+
+```Python
+@app.get(""/"")
+async def read_results():
+    results = await some_library()
+    return results
+```",False,tutorial/dependencies/index.md;async.md;async.md,True,True,,0.169,1162,524,1,,premise corrected

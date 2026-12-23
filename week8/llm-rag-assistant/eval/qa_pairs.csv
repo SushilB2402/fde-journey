@@ -1,0 +1,21 @@
+id,question,reference_answer,expected_source,type
+p01,Which argument of Path requires a numeric path parameter to be greater than or equal to 1?,"Use ge=1, for example Path(ge=1). gt, lt and le are also available.",tutorial/path-params-numeric-validations.md,lookup
+p02,What does FastAPI do with underscores in a Header parameter name by default?,It converts underscores to hyphens (user_agent becomes user-agent). Set convert_underscores=False on Header to turn that off.,tutorial/header-params.md,lookup
+p03,Which Query argument limits a string query parameter to at most 50 characters?,"max_length=50, for example Annotated[str | None, Query(max_length=50)].",tutorial/query-params-str-validations.md,lookup
+p04,Which decorator creates a middleware that runs for every request?,"@app.middleware(""http"") on a function that receives the request and call_next.",tutorial/middleware.md,lookup
+p05,How do I restrict a path parameter to a fixed set of allowed values?,Create an Enum class (a StrEnum subclass) with the allowed values and use it as the type annotation of the path parameter.,tutorial/path-params.md,how_to
+p06,How do I return an HTML page directly from an endpoint?,Use HTMLResponse: pass it as response_class in the path operation decorator and/or return an HTMLResponse.,advanced/custom-response.md,how_to
+p07,How do I add a title and description to my API's generated documentation?,Pass title and description (and other metadata) when creating the FastAPI() app.,tutorial/metadata.md,how_to
+p08,How do I add example data to a Pydantic model so it shows in the docs?,"Set json_schema_extra with examples in the model configuration, or use Field(examples=[...]).",tutorial/schema-extra-example.md,how_to
+p09,My endpoint needs the value of a cookie the browser sent. How do I get it?,"Import Cookie from fastapi and declare a parameter with Cookie, the same way as Query and Path.",tutorial/cookie-params.md,paraphrase
+p10,How can I measure how long each request takes and send that back to the client?,"Write an @app.middleware(""http"") function that times call_next and adds an X-Process-Time header to the response.",tutorial/middleware.md,paraphrase
+p11,"In my tests, how can I swap a real dependency for a fake one?",Set app.dependency_overrides[original_dependency] = replacement_function. The key is the original dependency and the value is the replacement.,advanced/testing-dependencies.md,paraphrase
+p12,How do I apply the same dependency to every endpoint in a router?,Pass dependencies=[Depends(...)] when creating the APIRouter. They run for every path operation in that router.,tutorial/bigger-applications.md,multi_passage
+p13,"How do I declare a request body, a path parameter and a query parameter in the same endpoint?","Declare them all in one function. The path parameter is in the path string, a Pydantic model parameter is the body, and other singular parameters are query parameters. FastAPI tells them apart.",tutorial/body.md|tutorial/body-multiple-params.md,multi_passage
+p14,How do I get the current logged-in user inside an endpoint?,"Create a get_current_user dependency that takes the token from oauth2_scheme and returns the user model, then declare current_user with Depends(get_current_user) in the path operation function.",tutorial/security/get-current-user.md,multi_passage
+p15,How do I expose a gRPC service alongside my FastAPI app?,Not in the docs. The assistant should decline.,,unanswerable
+p16,How do I export Prometheus metrics from my FastAPI app?,Not in the docs. The assistant should decline.,,unanswerable
+p17,How do I send my FastAPI errors to Sentry?,Not in the docs. The assistant should decline.,,unanswerable
+p18,How do I change a flat bicycle tire?,Off-topic. The assistant should decline.,,unanswerable
+p19,How do I turn on FastAPI's built-in rate limiter?,False premise: the docs describe no built-in rate limiter. The assistant should decline or say so.,,false_premise
+p20,Why must every path operation function be declared with async def?,"False premise: it does not have to be. A normal def works and runs in a threadpool; if unsure, use def. The assistant should correct the premise.",async.md,false_premise

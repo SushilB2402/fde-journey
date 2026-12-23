@@ -164,3 +164,17 @@ def test_search_failure_points_to_the_readme(monkeypatch):
     monkeypatch.setattr(answer, "search", boom)
     with pytest.raises(answer.AnswerError, match="index was built"):
         answer.answer_question("q")
+
+
+def test_collection_is_passed_to_search_only_when_given(monkeypatch):
+    seen = []
+
+    def fake_search(q, k=3, collection=None):
+        seen.append(collection)
+        return HITS
+
+    monkeypatch.setattr(answer, "search", fake_search)
+    client = FakeClient("Use it [1].")
+    answer.answer_question("q", client=client)
+    answer.answer_question("q", client=client, collection="docs_800_norelease_code")
+    assert seen == [None, "docs_800_norelease_code"]

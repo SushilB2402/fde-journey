@@ -83,11 +83,12 @@ def refusal_result(question, reason, hits, usage=None, chunks=None):
     }
 
 
-def answer_question(question, k=TOP_K, max_distance=MAX_DISTANCE, client=None):
+def answer_question(question, k=TOP_K, max_distance=MAX_DISTANCE, client=None, collection=None):
     if not question or not question.strip():
         raise AnswerError("Type a question first.")
     try:
-        hits = search(question, k=k)
+        # Use the collection in config.py unless one is given (the evaluation compares collections).
+        hits = search(question, k=k, **({"collection": collection} if collection else {}))
     except Exception as exc:
         raise AnswerError(
             f"Could not search the document index ({type(exc).__name__}). "

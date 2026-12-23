@@ -1,0 +1,21 @@
+id,score,failure_type,note
+p01,1,,ge=1 now given; gt explained
+p02,1,,"hyphens and convert_underscores=False, from the inlined Header line"
+p03,1,,
+p04,1,,
+p05,0.5,incomplete,Enum named but no class or annotation; code is indexed now but its chunk was not in the top 5
+p06,1,,"both HTMLResponse approaches, with code"
+p07,0.5,incomplete,never says to pass title and description to FastAPI(); code chunk not retrieved
+p08,1,,
+p09,1,,
+p10,1,,"middleware with X-Process-Time, with code"
+p11,1,,dependency_overrides; extra finally-block claim from testing-lifespan.md to verify
+p12,1,,
+p13,0.5,"retrieval_miss	","says they mix freely, no body/path/query syntax; was a retrieval_miss in the baseline"
+p14,0.5,incomplete,"get_current_user explained, no endpoint signature with Depends; was a retrieval_miss in the baseline"
+p15,1,,declined
+p16,1,,declined
+p17,1,,declined
+p18,1,,declined for free by the distance guard
+p19,1,,declined
+p20,1,,premise corrected
