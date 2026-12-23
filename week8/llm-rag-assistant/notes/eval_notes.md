@@ -84,7 +84,7 @@ What moved: p01 0 to 1, p02 0.5 to 1, p13 0 to 0.5, p14 0 to 0.5. All 14 answera
 **Limits (be honest about these).**
 - 20 questions, one run each. The model has no temperature setting here, so answers vary between runs. A 2.5-point gain is about 3 half-marks, so treat it as a direction, not a precise number.
 - p05 and p07 are unchanged at 0.5. The code is in the index, but its chunk did not reach the top 5, so the answer still says no example is given. Inlining helps but does not fully close the gap.
-- The scoring was done by me reading the answers against the reference answers, then reviewed by the learner (p03 was reclassified as retrieval_miss).
+- The scoring was done by me reading the answers against the reference answers, then reviewed by the learner (p13 was reclassified from incomplete to retrieval_miss).
 - The retrieval-only set slightly disagrees (phrase@3 5/15 vs 6/15 for baseline), so the gain shows in answers, not in every retrieval metric.
 
 **Next idea (not done).** For p05 and p07, try k=8 or a query rewrite, and measure the cost.
