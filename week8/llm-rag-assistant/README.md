@@ -17,7 +17,7 @@ The project also contains the earlier Week 8 work: a first Claude API call, stru
 
 You need Python 3.12 and your own Anthropic API key. Create a key in the [Anthropic Console](https://console.anthropic.com) and set a monthly spend limit. Never put the key in a file or commit it.
 
-1. Create and activate a virtual environment, then install the packages.
+1. Create and activate a virtual environment, then install the packages. Check `python --version` first: use 3.12 (3.13 and 3.14 were not tested with these packages). If your default `python` is a different version, use the uv alternative below.
 
    Windows PowerShell:
    ```powershell
@@ -30,6 +30,12 @@ You need Python 3.12 and your own Anthropic API key. Create a key in the [Anthro
    python -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
+   ```
+   If you use [uv](https://docs.astral.sh/uv/) (this is how the project was built), a uv venv has no pip, so install with uv:
+   ```powershell
+   uv venv --python 3.12 .venv
+   .venv\Scripts\Activate.ps1
+   uv pip install -r requirements.txt
    ```
 
 2. Set the key as an environment variable.
@@ -61,7 +67,7 @@ You need Python 3.12 and your own Anthropic API key. Create a key in the [Anthro
 
 ## Run it
 
-Ask from the command line. It prints the answer, the sources and the token usage:
+Ask from the command line. It prints the answer, the sources and the token usage. A warning about unauthenticated requests to the Hugging Face Hub is harmless; it only means the embedding model loads without a login:
 
 ```
 python src/answer.py "How do I upload a file using UploadFile?"
