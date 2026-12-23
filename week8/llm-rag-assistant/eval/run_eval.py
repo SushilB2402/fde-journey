@@ -1,7 +1,7 @@
 """V1/V2: run the 20 question-and-answer pairs through the assistant and save the results.
 
   python eval\run_eval.py --out eval\results_baseline.csv     (about 16 API calls, a few cents)
-  python eval\run_eval.py --out eval\results_after.csv        (same, after your one change)
+  python eval\run_eval.py --out eval\results_after.csv --collection docs_800_norelease_code   (same, after your one change)
   python eval\run_eval.py --summarise eval\results_baseline.csv   (free: scores you entered by hand)
 
 Scoring (fill the score, failure_type and note columns by hand, then --summarise):
@@ -49,18 +49,19 @@ def load_pairs(path, docs_dir):
 
 def run(args):
     import answer  # imported here so --summarise needs no index or API key
-    from config import MAX_DISTANCE, MODEL_ANSWER, TOP_K
+    from config import COLLECTION, MAX_DISTANCE, MODEL_ANSWER, TOP_K
 
     k = args.k or TOP_K
+    collection = args.collection or COLLECTION
     max_distance = args.max_distance if args.max_distance is not None else MAX_DISTANCE
     pairs = load_pairs(args.pairs, ROOT / "data" / "docs")
     counts = Counter("answerable" if r["type"] in {"lookup", "how_to", "paraphrase", "multi_passage"} else r["type"] for r in pairs)
-    print(f"{len(pairs)} pairs {dict(counts)}; model={MODEL_ANSWER} k={k} max_distance={max_distance}")
+    print(f"{len(pairs)} pairs {dict(counts)}; model={MODEL_ANSWER} k={k} max_distance={max_distance} collection={collection}")
 
     out_rows, tin, tout = [], 0, 0
     for r in pairs:
         try:
-            res = answer.answer_question(r["question"], k=k, max_distance=max_distance)
+            res = answer.answer_question(r["question"], k=k, max_distance=max_distance, collection=collection)
         except answer.AnswerError as exc:
             sys.exit(f"Stopped at {r['id']}: {exc}")
         expected = set(r["expected_source"].split("|")) - {""}
@@ -70,7 +71,7 @@ def run(args):
         tin += u["input_tokens"]
         tout += u["output_tokens"]
         out_rows.append({
-            "id": r["id"], "type": r["type"], "question": r["question"], "expected_source": r["expected_source"],
+            "id": r["id"], "type": r["type"], "collection": collection, "question": r["question"], "expected_source": r["expected_source"],
             "answer": res["answer"], "refused": res["refused"], "cited_sources": ";".join(cited),
             "expected_page_retrieved": bool(expected & retrieved) if expected else "",
             "has_citation": bool(cited), "warnings": "; ".join(res["warnings"]),
@@ -128,6 +129,7 @@ def main():
     ap.add_argument("--pairs", default=str(ROOT / "eval" / "qa_pairs.csv"))
     ap.add_argument("--k", type=int, default=None)
     ap.add_argument("--max-distance", type=float, default=None)
+    ap.add_argument("--collection", default=None, help="Chroma collection to search (default: COLLECTION in config.py)")
     args = ap.parse_args()
     if args.summarise:
         summarise(args.summarise)
