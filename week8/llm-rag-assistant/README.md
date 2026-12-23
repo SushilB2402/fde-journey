@@ -7,7 +7,7 @@ The project also contains the earlier Week 8 work: a first Claude API call, stru
 ## How it works
 
 1. `src/chunking.py` splits each markdown page by heading, then by size (800 characters, 100 overlap).
-2. `src/index_docs.py` embeds each chunk with `all-MiniLM-L6-v2` and stores it in a local ChromaDB folder (`chroma_db/`).
+2. `src/index_docs.py` first replaces each code include line with the real code from FastAPI's `docs_src` folder (see Known limits), then embeds each chunk with `all-MiniLM-L6-v2` and stores it in a local ChromaDB folder (`chroma_db/`).
 3. `src/retrieve.py` embeds the question and returns the closest chunks with their distances.
 4. `src/answer.py` drops chunks that are too far away, sends the rest to `claude-sonnet-5-5` as numbered blocks, and asks for citations like `[1]`.
 5. The source list is built in code from the chunk metadata, never from the model's text, so a source cannot be invented. A fixed sentence, `I do not know based on the documentation.`, is used when the documents do not answer the question.
@@ -51,13 +51,13 @@ You need Python 3.12 and your own Anthropic API key. Create a key in the [Anthro
    Copy-Item -Recurse ..\fastapi-src\docs\en\docs\* data\docs\
    ```
 
-4. Build the index. Run this from the project folder (`week8/llm-rag-assistant`). It takes a few minutes the first time.
+4. Build the index. Run this from the project folder (`week8/llm-rag-assistant`). It takes a few minutes the first time. The `--inline-code` path is the `docs_src` folder of the FastAPI clone from step 3.
 
    ```
-   python src/index_docs.py --collection docs_800_norelease --exclude release-notes.md
+   python src/index_docs.py --collection docs_800_norelease_code_once --exclude release-notes.md --inline-code ..\fastapi-src\docs_src
    ```
 
-   It should end with `Collection count: 1627`. The release notes are left out on purpose (see Results). If a collection of that name already exists, the script stops and tells you; pass `--rebuild` only if you want to delete and recreate it.
+   It should end with `Collection count: 1929`. The release notes are left out on purpose (see Results). If a collection of that name already exists, the script stops and tells you; pass `--rebuild` only if you want to delete and recreate it.
 
 ## Run it
 
@@ -103,18 +103,20 @@ All numbers come from the scripts in `eval/` and the notes in `notes/`. The ques
 | 1600 characters | 2,332 | 11/15 | 3/15 |
 | 800, release notes excluded (used) | 1,627 | 13/15 | 6/15 |
 
-**Answers:** on 8 questions, all 8 answers were grounded in the retrieved chunks, 3 were fully correct, 3 were partial but said what was missing, and 2 were correctly declined as not answerable from the retrieved text. On 12 refusal-test questions (6 answerable, 6 not), all 6 answerable ones were answered with a valid source and all 6 unanswerable ones were declined.
+**Code inlining (20 fresh questions, k=5):** the first version of the index had no code, because the docs only contain include lines. Putting the code into the indexed text raised the score from 15.5/20 (77.5%) to 18.0/20 (90.0%). All 14 answerable questions are answered, and all 6 unanswerable or false-premise questions are still handled correctly. Cost per run rose about 18% ($0.0759 to $0.0894). A first attempt that repeated the whole code file at every reference made 238 duplicate chunks and scored worse, so the file is now inlined once per page and later references only add the highlighted lines. Details are in `notes/eval_notes.md`.
+
+**Answers (before code inlining):** on 8 questions, all 8 answers were grounded in the retrieved chunks, 3 were fully correct, 3 were partial but said what was missing, and 2 were correctly declined as not answerable from the retrieved text. On 12 refusal-test questions (6 answerable, 6 not), all 6 answerable ones were answered with a valid source and all 6 unanswerable ones were declined.
 
 **Cost:** about $0.004 to $0.010 per question at $2 per million input tokens and $10 per million output tokens. Output tokens include the model's hidden reasoning, so they are higher than the visible answer suggests.
 
 ## Known limits
 
-- Code examples are missing. The FastAPI markdown pages mostly contain include lines such as `{* ../../docs_src/... *}` instead of code. The `docs_src` folder is not indexed, so answers often explain a step but cannot show its code, and say so.
+- Code examples are only partly retrieved. The FastAPI markdown pages contain include lines such as `{* ../../docs_src/... *}` instead of code, so the index builder inlines the code from `docs_src`. Two of the 14 answerable test questions (p05, p07) still say no example is given, because the code chunk did not reach the top 5.
 - Short heading-led chunks can win the search without containing the answer.
 - The embedding model reads about the first 256 tokens (roughly 1,000 characters) of a chunk, so very large chunks lose their later text.
 - Answers can vary from run to run: the installed SDK rejects the `temperature` setting, so it is not set.
 - The distance threshold (0.6) only filters clearly off-topic questions. Questions that sound like FastAPI but are not in the docs are declined by the model's own rule.
-- English documentation only, and the evaluation sets are small.
+- English documentation only, and the evaluation sets are small (20 questions, one run each).
 
 ## Project layout
 
