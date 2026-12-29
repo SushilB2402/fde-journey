@@ -39,3 +39,7 @@
 |   |      |            |      |        |      |
 | 1 | 29 Dec | Core import errors are from missing extras | uv sync --all-extras | Wrong, litellm and langgraph still missing | Check pyproject |
 | 2 | 29 Dec | The libraries are in a dependency group | uv sync --all-groups | Right, core tests collect and run | Record baseline |
+| 3 | 29 Dec | Repeats are created when the memory is saved | New core test | Confirmed, failed with repeated tags | Dedupe in context.py |
+| 4 | 29 Dec | The API returns stored repeats unchanged | New api test | Confirmed, returned high, info, info, high | Dedupe in the schema |
+| 5 | 29 Dec | Both changes fix it without breaking anything | All three suites | core 2785/4 failed, api 337/14 failed, worker 48 | Check the one new failure |
+| 6 | 29 Dec | test_session_thread failure is intermittent, not from my change | Ran it 8 times | 8 passed | Leave chat code alone |
