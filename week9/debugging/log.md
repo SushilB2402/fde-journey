@@ -43,3 +43,4 @@
 | 4 | 29 Dec | The API returns stored repeats unchanged | New api test | Confirmed, returned high, info, info, high | Dedupe in the schema |
 | 5 | 29 Dec | Both changes fix it without breaking anything | All three suites | core 2785/4 failed, api 337/14 failed, worker 48 | Check the one new failure |
 | 6 | 29 Dec | test_session_thread failure is intermittent, not from my change | Ran it 8 times | 8 passed | Leave chat code alone |
+| 7 | 29 Dec | Failures left after rebase are not from my change | Compared failing test names with upstream/main | core identical; api differs only by test_session_thread, which failed on upstream/main only | Open PR https://github.com/martian56/redcell/pull/855 |
