@@ -19,6 +19,13 @@
 - PR asks to confirm pytest, typecheck and build pass
 - Security testing tool: run tests only, never point it at a system
 
+## Call path
+1. Run finishes: runner.py (LiveRunner, started by the worker) calls _capture_engagement_memory()
+2. Tags are built in engine/run/context.py from each finding's severity, repeats included
+3. Saved by memory_repo.create_memory()
+4. Served by GET /memory/engagements (routers/memory.py) using the EngagementMemory schema
+5. Shown in KnowledgePage.tsx (table and summary dialog)
+
 ## Baseline test result (before any change)
 - 29 Dec, Windows, upstream main at 25bcf92c, synced with --all-packages --all-extras --all-groups.
 - packages/core: 2784 passed, 4 failed, 9 skipped.
