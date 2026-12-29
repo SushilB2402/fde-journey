@@ -20,9 +20,15 @@
 - Security testing tool: run tests only, never point it at a system
 
 ## Baseline test result (before any change)
-- <fill in during D2>
+- 29 Dec, Windows, upstream main at 25bcf92c, synced with --all-packages --all-extras --all-groups.
+- packages/core: 2784 passed, 4 failed, 9 skipped.
+- apps/api: 336 passed, 14 failed.
+- apps/worker: 48 passed.
+- 16 failures cannot find sh. 1 core VPN assertion is probably the same cause. 1 api failure is the Windows event loop. All happen before my change.
 
 ## Log
 | # | Time | Hypothesis | Test | Result | Next |
 |---|------|------------|------|--------|------|
 |   |      |            |      |        |      |
+| 1 | 29 Dec | Core import errors are from missing extras | uv sync --all-extras | Wrong, litellm and langgraph still missing | Check pyproject |
+| 2 | 29 Dec | The libraries are in a dependency group | uv sync --all-groups | Right, core tests collect and run | Record baseline |
