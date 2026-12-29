@@ -1,0 +1,5 @@
+source,order_id,updated_at,recipient,payload
+till,ORD-101,2026-12-23T08:00:00Z,ops@example.com,{"total":49.99}
+till,ORD-102,bad-date,ops@example.com,{"total":19.50}
+till,,2026-12-23T08:05:00Z,ops@example.com,{"total":12.00}
+till,ORD-101,2026-12-23T07:55:00Z,ops@example.com,{"total":45.00}
