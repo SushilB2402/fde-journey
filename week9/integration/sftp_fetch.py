@@ -1,8 +1,11 @@
 import os
+import random
+import time
 from pathlib import Path
 
 import paramiko
 
+from flaky_sender import BackoffPolicy, retry_delays
 from sftp_ingest import ingest_csv_to_sqlite
 
 HOST = "127.0.0.1"
@@ -12,7 +15,7 @@ REMOTE_DIR = "upload"
 INCOMING = Path("incoming")
 
 
-def connect() -> paramiko.SSHClient:
+def open_connection() -> paramiko.SSHClient:
     client = paramiko.SSHClient()
     client.load_host_keys("known_hosts")
     client.set_missing_host_key_policy(paramiko.RejectPolicy())
@@ -26,6 +29,28 @@ def connect() -> paramiko.SSHClient:
         timeout=10,
     )
     return client
+
+
+def is_temporary(error: Exception) -> bool:
+    if isinstance(error, (OSError, EOFError)):
+        return True
+    return "banner" in str(error)
+
+
+def connect() -> paramiko.SSHClient:
+    policy = BackoffPolicy(max_attempts=5)
+    delays = retry_delays(policy, random.Random())
+    for attempt in range(1, policy.max_attempts + 1):
+        try:
+            return open_connection()
+        except (OSError, EOFError, paramiko.SSHException) as error:
+            if not is_temporary(error):
+                raise SystemExit(f"Not retrying: {error}")
+            if attempt == policy.max_attempts:
+                raise SystemExit(f"Gave up after {attempt} attempts: {error}")
+            delay = delays[attempt - 1]
+            print(f"Attempt {attempt} failed ({error}). Retrying in {delay:.1f}s")
+            time.sleep(delay)
 
 
 def download_csv_files() -> list[Path]:
