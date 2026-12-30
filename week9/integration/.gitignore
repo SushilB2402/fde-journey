@@ -1,0 +1,4 @@
+*.db
+known_hosts
+incoming/
+*rejects.json
